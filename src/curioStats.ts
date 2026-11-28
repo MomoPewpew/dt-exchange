@@ -51,3 +51,13 @@ export function matchesCurioStat(traits: Trait[], stat: CurioStat, minimum: numb
 	if (stat === "wound" || minimum === undefined) return true
 	return getCurioStatValue(stat, trait) >= minimum
 }
+
+/** The non-wound main stat of a curio and its rolled value, if it has one. */
+export function findCurioMainStat(traits: Trait[]): { stat: CurioStat; value: number } | undefined {
+	for (const stat of CURIO_STATS) {
+		if (stat === "wound") continue
+		const trait = traits.find(({ id }) => id === CURIO_TRAIT_IDS[stat])
+		if (trait) return { stat, value: getCurioStatValue(stat, trait) }
+	}
+	return undefined
+}

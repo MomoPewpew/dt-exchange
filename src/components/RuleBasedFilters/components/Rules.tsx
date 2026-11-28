@@ -107,6 +107,20 @@ export function Rules(props: RulesProps) {
 					</fieldset>
 				)}
 				<Rule
+					label={"Collection (notifies)"}
+					type={"select"}
+					name={"unowned"}
+					index={props.index}
+					value={props.input.unowned ?? ""}
+					focus={focusedRule}
+					dataValues={["unowned"]}
+					labels={{ unowned: "Perfect and not in collection" }}
+					addAnyValue
+					onChange={(event) => props.onChange(props.index, event)}
+					onFocus={(event) => handleFormFocus(event)}
+					onBlur={() => setFocusedRule("")}
+				/>
+				<Rule
 					label={"Characters"}
 					type={"text"}
 					name={"character"}

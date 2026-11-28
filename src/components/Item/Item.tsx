@@ -9,6 +9,7 @@ import { Divider } from "./components/Divider"
 import { BaseStats } from "./components/BaseStats"
 import { Perks } from "./components/Perks"
 import { Blessings } from "./components/Blessings"
+import { CollectionStatus } from "./components/CollectionStatus"
 import { calculateItemPower } from "./powerLevel"
 
 export const deemphasizeClass = {
@@ -101,6 +102,7 @@ export function Item({
 					) : (
 						<WeaponLayout offer={offer} items={items} />
 					)}
+					<CollectionStatus offer={offer} archetype={character.archetype} />
 				</div>
 			</div>
 

@@ -39,6 +39,7 @@ export function RuleBasedFilters(props: Props) {
 			blessing: "",
 			dumpStat: "",
 			stat60: "",
+			unowned: "",
 			minBlessingRarity: "0",
 			perk: "",
 			minPerkRarity: "0",

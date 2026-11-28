@@ -18,5 +18,13 @@
 	],
 	"action": {
 		"default_title": "Armoury Exchange"
-	}
+	},
+	"background": {
+		"service_worker": "background.js"
+	},
+	"permissions": ["storage", "alarms", "notifications"],
+	"host_permissions": [
+		"https://bsp-td-prod.atoma.cloud/*",
+		"https://login.shr-prod-identity.fatshark.services/*"
+	]
 }

@@ -55,6 +55,7 @@ export function ToolbarHeader(props: ToolbarHeaderProps) {
 		}
 		if (input.dumpStat) newHeaderAr.push(`Perfect Dump: ${capitalize(input.dumpStat)}`)
 		if (input.stat60) newHeaderAr.push(`Max 60: ${capitalize(input.stat60)}`)
+		if (input.unowned) newHeaderAr.push("Not In Collection")
 		// Statistics
 		if (input.stats?.length) {
 			const statRules: string[] = []

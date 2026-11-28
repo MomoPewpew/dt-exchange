@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react"
+import { syncSoon } from "../syncSignal"
 
 const NAMESPACE = "armoury-exchange-"
 
@@ -6,6 +7,7 @@ const makeKey = (key: string) => `${NAMESPACE}${key}`
 
 function setLocalStorage(key: string, value: unknown) {
 	localStorage.setItem(makeKey(key), JSON.stringify(value))
+	syncSoon()
 }
 
 function getLocalStorage<T>(key: string): T | undefined {

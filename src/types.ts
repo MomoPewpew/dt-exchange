@@ -233,6 +233,8 @@ export interface FilterRule {
 	perk?: string[] | string
 	dumpStat?: string[] | string
 	stat60?: string[] | string
+	/** Only match perfect items that are not in the player's collection yet (also drives notifications). */
+	unowned?: boolean
 	store?: StoreType[] | StoreType
 	minBlessingRarity?: number
 	minPerkRarity?: number
@@ -270,6 +272,7 @@ export interface FormFilterRule {
 	perk: string
 	dumpStat: string
 	stat60: string
+	unowned: string
 	store: string
 	minBlessingRarity: string
 	minPerkRarity: string

@@ -39,6 +39,7 @@ export function formDataToRules(rulesFormData: FormFilterRule[]): FilterRule[] {
 			perk: ruleStringToArrayValue(formRule.perk),
 			dumpStat: ruleStringToArrayValue(formRule.dumpStat),
 			stat60: ruleStringToArrayValue(formRule.stat60 ?? ""),
+			unowned: formRule.unowned === "unowned" || undefined,
 			store: ruleStringToArrayValue(formRule.store, STORE_TYPES) as StoreType[],
 			color:
 				formRule.color && formRule.color !== defaultEmphasisColor.toLowerCase()
@@ -74,6 +75,7 @@ export function rulesToFormData(rulesData: FilterRule[]): FormFilterRule[] {
 			perk: ruleValueToString(rule.perk),
 			dumpStat: ruleValueToString(rule.dumpStat),
 			stat60: ruleValueToString(rule.stat60),
+			unowned: rule.unowned ? "unowned" : "",
 			store: ruleValueToString(rule.store, STORE_TYPES, true),
 			color: rule.color || "",
 			stats: rule.stats ? [...rule.stats] : [],

@@ -151,3 +151,4 @@ dist
 
 # WebStorm / IntelliJ configs
 .idea/
+collection.local.json

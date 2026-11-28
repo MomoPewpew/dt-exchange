@@ -1,0 +1,34 @@
+.collection-status {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5em;
+	flex-wrap: wrap;
+	font-size: 0.85em;
+}
+
+.collection-new {
+	color: gold;
+}
+
+.collection-owned {
+	color: rgb(140, 200, 140);
+}
+
+.collection-actions {
+	display: flex;
+	gap: 0.4em;
+}
+
+.collection-button {
+	background: transparent;
+	color: inherit;
+	border: 1px solid currentColor;
+	padding: 0.2em 0.6em;
+	cursor: pointer;
+	font: inherit;
+}
+
+.collection-button:hover {
+	background: rgba(255, 255, 255, 0.1);
+}

@@ -15,6 +15,9 @@ import { useLocalStorage } from "../hooks/useLocalStorage"
 import { SplitRuleWrapper } from "./RuleBasedFilters/components/SplitRuleWrapper"
 import { Rule } from "./RuleBasedFilters/components/Rule"
 import { DeemphasizeOption } from "./Item/Item"
+import { CollectionEditor } from "./CollectionEditor"
+import { NotificationControls } from "./NotificationControls"
+import "./Item/components/CollectionStatus.css"
 
 export function Layout() {
 	let account = useAccount()
@@ -36,6 +39,8 @@ export function Layout() {
 	)
 
 	let [focusedInput, setFocusedInput] = useState<string>("")
+	let [showCollection, setShowCollection] = useState(false)
+	let [hideOwned, setHideOwned] = useLocalStorage("hide-owned", false)
 
 	if (!account) {
 		return (
@@ -84,7 +89,18 @@ export function Layout() {
 								onClick={() => {
 									setActiveChar(character.id)
 								}}
-								icon={<img src={archetype[character.archetype]} className="class-icon" />}
+								icon={
+									archetype[character.archetype as keyof typeof archetype] ? (
+										<img
+											src={archetype[character.archetype as keyof typeof archetype]}
+											className="class-icon"
+										/>
+									) : (
+										<span className="class-icon class-icon-fallback" title={character.archetype}>
+											⚙
+										</span>
+									)
+								}
 							>
 								<div
 									style={{
@@ -178,6 +194,38 @@ export function Layout() {
 				</div>
 			) : null}
 
+			<NotificationControls rules={rbfOption} />
+
+			<div className="sort-row">
+				<label htmlFor="hide-owned">
+					<Text>Hide owned (bought, or perfect and in your collection): </Text>
+				</label>
+				<input
+					type="checkbox"
+					id="hide-owned"
+					checked={hideOwned}
+					onChange={(event) => setHideOwned(event.target.checked)}
+				/>
+			</div>
+
+			<div className="sort-row">
+				<label htmlFor="show-collection">
+					<Text>Edit perfect-item collection: </Text>
+				</label>
+				<input
+					type="checkbox"
+					id="show-collection"
+					checked={showCollection}
+					onChange={(event) => setShowCollection(event.target.checked)}
+				/>
+			</div>
+
+			{showCollection ? (
+				<div className="rbf-row">
+					<CollectionEditor />
+				</div>
+			) : null}
+
 			<Store
 				character={character}
 				storeType={storeType}
@@ -186,6 +234,7 @@ export function Layout() {
 				enableRuleBasedFilterOption={enableRuleBasedFiltering}
 				filterRules={rbfOption}
 				deemphasizeOption={deemphasizeOption}
+				hideOwned={hideOwned}
 			/>
 		</>
 	)

@@ -2,6 +2,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { App } from "./components/App"
 import { ExtensionErrorBoundary } from "./components/ExtensionErrorBoundary"
 import { log } from "./utils"
+import { startExtensionSync } from "./extensionSync"
 import "./ExtensionPanel.css"
 
 const EXTENSION_ROOT_ATTRIBUTE = "data-armoury-exchange-root"
@@ -157,5 +158,6 @@ function runMigrations() {
 
 if (window.top === window) {
 	runMigrations()
+	startExtensionSync()
 	startMountManager()
 }
