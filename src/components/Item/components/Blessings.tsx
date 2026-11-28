@@ -50,7 +50,10 @@ export function Blessings({ offer, items }: Props) {
 				{offer.description.overrides.traits.map((trait) => {
 					const currentBlessing = getWeaponBlessing(offer.description.id, trait.id)
 					const displayName: string =
-						currentBlessing?.name ?? localisation[trait.id].display_name
+						currentBlessing?.name ??
+						localisation[trait.id]?.display_name ??
+						trait.id.split("/").at(-1) ??
+						trait.id
 					const description: string = getBlessingDescription(trait, offer, items)
 					return (
 						<div className="blessing" key={trait.id + trait.rarity}>

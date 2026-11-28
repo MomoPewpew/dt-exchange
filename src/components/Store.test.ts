@@ -160,3 +160,27 @@ describe("class names", () => {
 		)
 	})
 })
+
+describe("blessings missing from the localisation", () => {
+	test("are matched by their weapon catalog name instead of crashing", () => {
+		const character = { archetype: "ogryn" } as Character
+		const hammer = {
+			offerId: "hammer",
+			description: {
+				id: "content/items/weapons/player/melee/ogryn_hammer_2h_p1_m1",
+				type: "weapon",
+				overrides: {
+					base_stats: [],
+					traits: [
+						{ id: "content/items/traits/bespoke_ogryn_hammer_2h_p1/damage_vs_stagger", rarity: 1 },
+					],
+					perks: [],
+				},
+			},
+		} as unknown as Personal
+		filterFunc(character, "credits", hammer, [{ blessing: ["execution"] }], {})
+		expect(hammer.description.overrides.filter_match).toBe(0)
+		filterFunc(character, "credits", hammer, [{ blessing: ["limbsplitter"] }], {})
+		expect(hammer.description.overrides.filter_match).toBe(-1)
+	})
+})

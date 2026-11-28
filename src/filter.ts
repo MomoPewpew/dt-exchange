@@ -8,7 +8,7 @@ import {
 	matchesDumpStatName,
 } from "./components/Item/baseStats"
 import { calculateItemPower } from "./components/Item/powerLevel"
-import { getWeaponFamily, matchesWeaponFamilyStats } from "./weaponCatalog"
+import { getWeaponBlessing, getWeaponFamily, matchesWeaponFamilyStats } from "./weaponCatalog"
 import { matchesCurioStat } from "./curioStats"
 import { getPerfectItem, isOwned, type Collection } from "./collection"
 
@@ -132,7 +132,11 @@ export function filterFunc(
 				!offer.description.overrides.traits.find(function (blessing) {
 					if (
 						!arr.find((element) => {
-							const nameMatch = localisation[blessing.id].display_name
+							const nameMatch = (
+								getWeaponBlessing(offer.description.id, blessing.id)?.name ??
+								localisation[blessing.id]?.display_name ??
+								""
+							)
 								.toLowerCase()
 								.includes(element.toLowerCase())
 							const descMatch = getBlessingDescription(blessing, offer, items)

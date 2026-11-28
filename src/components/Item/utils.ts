@@ -67,7 +67,7 @@ function lerpSteppedValue(range: number[], lerpValue: number): number {
 
 export function getBlessingDescription(trait: Trait, offer: Personal, items: Items): string {
 	const currentBlessing = getWeaponBlessing(offer.description.id, trait.id)
-	let desc = localisation[trait.id].description
+	let desc = localisation[trait.id]?.description ?? currentBlessing?.effect ?? ""
 	let item = items?.[trait.id] as (Items[string] & { trait?: string }) | undefined
 	let traitTemplate = item?.trait ? traitTemplatesByName[item.trait] : undefined
 	if (!traitTemplate) {
@@ -155,7 +155,7 @@ export function getBlessingDescription(trait: Trait, offer: Personal, items: Ite
 }
 
 export function getPerkDescription(perk: Perk, items: Items): string {
-	let desc = localisation[perk.id].description
+	let desc = localisation[perk.id]?.description ?? ""
 	let item = items?.[perk.id] as (Items[string] & { trait?: string }) | undefined
 	let traitTemplate = item?.trait ? traitTemplatesByName[item.trait] : undefined
 	if (!traitTemplate) {
