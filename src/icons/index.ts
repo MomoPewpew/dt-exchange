@@ -4,6 +4,7 @@ import zealot from "./zealot.png"
 import ogryn from "./ogryn.png"
 import broker from "./broker.png"
 import adamant from "./adamant.png"
+import cryptic from "./cryptic.png"
 export { default as credits } from "./credits.png"
 export { default as rating } from "./rating.png"
 
@@ -14,4 +15,5 @@ export const archetype = {
 	ogryn,
 	broker,
 	adamant,
+	cryptic,
 }
