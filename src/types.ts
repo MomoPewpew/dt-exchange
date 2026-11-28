@@ -204,8 +204,60 @@ interface PlayerItems {
 	version: string
 }
 
-export const CLASS_TYPES = ["veteran", "zealot", "psyker", "ogryn"] as const
+export const CLASS_TYPES = [
+	"veteran",
+	"zealot",
+	"psyker",
+	"ogryn",
+	"adamant",
+	"broker",
+	"cryptic",
+] as const
 export type ClassType = (typeof CLASS_TYPES)[number]
+
+/** Player-facing class names; the API uses internal ids for the newer classes. */
+export const CLASS_LABELS: Record<ClassType, string> = {
+	veteran: "Veteran",
+	zealot: "Zealot",
+	psyker: "Psyker",
+	ogryn: "Ogryn",
+	adamant: "Arbites",
+	broker: "Hive Scum",
+	cryptic: "Skitarius",
+}
+
+const CLASS_ALIASES: Record<string, ClassType> = {
+	...Object.fromEntries(CLASS_TYPES.map((id) => [id, id])),
+	...Object.fromEntries(CLASS_TYPES.map((id) => [CLASS_LABELS[id].toLowerCase(), id])),
+	arbitrator: "adamant",
+	arbitrators: "adamant",
+	hivescum: "broker",
+	skitarii: "cryptic",
+}
+
+export function classLabel(archetype: string): string {
+	return CLASS_LABELS[archetype as ClassType] ?? archetype
+}
+
+/** Turn typed class names ("arbites, hive scum") into class ids ("adamant, broker"). */
+export function classNamesToIds(names: string): string {
+	return names
+		.split(",")
+		.map((name) => {
+			const trimmed = name.trim()
+			return CLASS_ALIASES[trimmed.toLowerCase()] ?? trimmed
+		})
+		.join(", ")
+}
+
+/** Turn class ids into the names shown in the rule form. */
+export function classIdsToNames(ids: string): string {
+	if (!ids) return ids
+	return ids
+		.split(",")
+		.map((id) => classLabel(id.trim()))
+		.join(", ")
+}
 export const CLASS_OPTIONS = Object.values(CLASS_TYPES) as ClassType[]
 
 export const STORE_TYPES = ["credits", "marks"] as const

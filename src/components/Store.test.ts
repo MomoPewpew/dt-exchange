@@ -148,3 +148,15 @@ describe("isOfferOwned", () => {
 		expect(isOfferOwned(knife([80, 80, 80, 70, 70]), "c1", collection)).toBe(false)
 	})
 })
+
+describe("class names", () => {
+	test("maps player-facing names to class ids and back", async () => {
+		const { classNamesToIds, classIdsToNames } = await import("../types")
+		expect(classNamesToIds("Arbites, hive scum,Skitarii, zealot")).toBe(
+			"adamant, broker, cryptic, zealot",
+		)
+		expect(classIdsToNames("adamant, broker, cryptic, ogryn")).toBe(
+			"Arbites, Hive Scum, Skitarius, Ogryn",
+		)
+	})
+})

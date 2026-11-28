@@ -1,5 +1,12 @@
 import type { ClassType, FilterRule, FormFilterRule, ItemCategory, StoreType } from "../../types"
-import { CLASS_TYPES, defaultEmphasisColor, ITEM_CATEGORIES, STORE_TYPES } from "../../types"
+import {
+	CLASS_TYPES,
+	classIdsToNames,
+	classNamesToIds,
+	defaultEmphasisColor,
+	ITEM_CATEGORIES,
+	STORE_TYPES,
+} from "../../types"
 import { getWeaponFamily } from "../../weaponCatalog"
 import { CURIO_STAT_LIMITS, CURIO_STATS, type CurioStat } from "../../curioStats"
 
@@ -28,7 +35,10 @@ export function formDataToRules(rulesFormData: FormFilterRule[]): FilterRule[] {
 			minRating: parseFloat(formRule.minRating) || undefined,
 			minBlessingRarity: parseFloat(formRule.minBlessingRarity) || undefined,
 			minPerkRarity: parseFloat(formRule.minPerkRarity) || undefined,
-			character: ruleStringToArrayValue(formRule.character, CLASS_TYPES) as ClassType[],
+			character: ruleStringToArrayValue(
+				classNamesToIds(formRule.character),
+				CLASS_TYPES,
+			) as ClassType[],
 			item: ruleStringToArrayValue(formRule.item),
 			weaponFamily: weaponFamily?.id,
 			weaponStats: weaponStats.length ? weaponStats : undefined,
@@ -60,7 +70,7 @@ export function rulesToFormData(rulesData: FilterRule[]): FormFilterRule[] {
 			minRating: rule.minRating?.toString() || "0",
 			minBlessingRarity: rule.minBlessingRarity?.toString() || "0",
 			minPerkRarity: rule.minPerkRarity?.toString() || "0",
-			character: ruleValueToString(rule.character, CLASS_TYPES, true),
+			character: classIdsToNames(ruleValueToString(rule.character, CLASS_TYPES, true)),
 			item: ruleValueToString(rule.item),
 			weaponFamily: weaponFamily?.id ?? "",
 			weaponStats:

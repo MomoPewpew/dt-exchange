@@ -3,7 +3,7 @@ import { createFetcher } from "./utils"
 import { checkShops, type ShopHit } from "./shopCheck"
 import { emptyCollection, parseCollection, recordPurchase, type Collection } from "./collection"
 import type { ExtensionMessage, ExtensionState, LastCheck } from "./extensionStorage"
-import type { User } from "./types"
+import { classLabel, type User } from "./types"
 
 const dashboardUrl = "https://accounts.atoma.cloud/dashboard"
 const ALARM = "shop-check"
@@ -90,7 +90,7 @@ function notify(id: string, title: string, message: string) {
 
 function describe(hit: ShopHit) {
 	const store = hit.storeType === "marks" ? "Melk's" : "Armoury"
-	return `${hit.characterName} (${hit.archetype}, ${store}): ${hit.itemName}, ${hit.label}`
+	return `${hit.characterName} (${classLabel(hit.archetype)}, ${store}): ${hit.itemName}, ${hit.label}`
 }
 
 /** The dashboard's collection as last synced; anything unreadable (e.g. an old format) counts as empty. */

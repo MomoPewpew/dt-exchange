@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { type CSSProperties, useState } from "react"
 import { Button } from "./Button"
 import { archetype } from "../icons"
 import { Loading } from "./Loading"
@@ -9,7 +9,7 @@ import { useAccount } from "../hooks/useAccount"
 import type { SortOption } from "./Store"
 import type { StoreType, FilterRule } from "../types"
 import "./Layout.css"
-import { STORE_OPTIONS, STORE_LABELS } from "../types"
+import { STORE_OPTIONS, STORE_LABELS, classLabel } from "../types"
 import { RuleBasedFilters } from "./RuleBasedFilters/RuleBasedFilters"
 import { useLocalStorage } from "../hooks/useLocalStorage"
 import { SplitRuleWrapper } from "./RuleBasedFilters/components/SplitRuleWrapper"
@@ -80,7 +80,14 @@ export function Layout() {
 	return (
 		<>
 			<Title>Armoury Exchange</Title>
-			<ul className="char-list">
+			<ul
+				className="char-list"
+				style={
+					{
+						"--char-columns": Math.max(1, Math.ceil(account.characters.length / 2)),
+					} as CSSProperties
+				}
+			>
 				{account.characters.map((character) => {
 					return (
 						<li key={character.id}>
@@ -96,7 +103,10 @@ export function Layout() {
 											className="class-icon"
 										/>
 									) : (
-										<span className="class-icon class-icon-fallback" title={character.archetype}>
+										<span
+											className="class-icon class-icon-fallback"
+											title={classLabel(character.archetype)}
+										>
 											⚙
 										</span>
 									)
@@ -117,7 +127,7 @@ export function Layout() {
 											textTransform: "capitalize",
 										}}
 									>
-										{character.archetype} {character.level}
+										{classLabel(character.archetype)} {character.level}
 									</div>
 								</div>
 							</Button>

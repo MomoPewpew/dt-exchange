@@ -127,7 +127,7 @@ export function Rules(props: RulesProps) {
 					index={props.index}
 					value={props.input.character}
 					focus={focusedRule}
-					placeholder={"veteran, zealot, psyker, ogryn"}
+					placeholder={"e.g. zealot, arbites, hive scum, skitarius"}
 					onChange={(event) => props.onChange(props.index, event)}
 					onFocus={(event) => handleFormFocus(event)}
 					onBlur={() => setFocusedRule("")}

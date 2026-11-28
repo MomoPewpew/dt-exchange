@@ -8,12 +8,15 @@
 	margin: 1em 0 0 0;
 	padding: 0;
 	display: grid;
-	grid-auto-flow: column;
-	grid-auto-columns: minmax(220px, 1fr);
-	grid-template-rows: auto;
-	column-gap: 1em;
-	overflow-x: auto;
-	scrollbar-width: thin;
+	/* Two rows: half the characters (rounded up) per row, set from Layout.tsx. */
+	grid-template-columns: repeat(var(--char-columns, 4), minmax(0, 1fr));
+	gap: 0.5em 1em;
+}
+
+@media (max-width: 700px) {
+	.char-list {
+		grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+	}
 }
 
 .char-list li .my-button {

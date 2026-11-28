@@ -1,7 +1,12 @@
 import type { FormFilterRule } from "../../../types"
 import { ScrollingRuleText } from "./ScrollingRuleText"
 import "./ToolbarHeader.css"
-import { defaultEmphasisColor, STORE_LABELS } from "../../../types"
+import {
+	classIdsToNames,
+	classNamesToIds,
+	defaultEmphasisColor,
+	STORE_LABELS,
+} from "../../../types"
 import { capitalize } from "../../../utils"
 import { getWeaponFamily, getWeaponStatLabel } from "../../../weaponCatalog"
 import { CURIO_STAT_LABELS, CURIO_STATS, type CurioStat } from "../../../curioStats"
@@ -13,7 +18,7 @@ export function ToolbarHeader(props: ToolbarHeaderProps) {
 	function buildHeader(input: FormFilterRule): string {
 		let newHeaderAr: string[] = []
 		if (input.store) newHeaderAr.push(STORE_LABELS[input.store] || input.store)
-		if (input.character) newHeaderAr.push(capitalize(input.character))
+		if (input.character) newHeaderAr.push(classIdsToNames(classNamesToIds(input.character)))
 		if (input.type) newHeaderAr.push(capitalize(input.type))
 		if (input.rarities?.length) {
 			const names = ["Gray", "Green", "Blue", "Purple", "Gold"]
