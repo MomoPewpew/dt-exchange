@@ -83,6 +83,11 @@ export function findDumpStat(maxStats: readonly BaseStat[]): BaseStat | undefine
 	return dumpStats.length === 1 && maxedStats.length === 4 ? dumpStats[0] : undefined
 }
 
+/** Return every stat whose max potential is exactly 60%, regardless of the other stats. */
+export function findStatsMaxingAt60(maxStats: readonly BaseStat[]): BaseStat[] {
+	return maxStats.filter((stat) => Math.round(stat.value * 100) === 60)
+}
+
 /** Match a dump-stat filter using the same case-insensitive partial-name behavior as other filters. */
 export function matchesDumpStatName(dumpStatName: string, filters: readonly string[]): boolean {
 	const normalizedName = dumpStatName.toLowerCase()

@@ -82,3 +82,39 @@ describe("compareStoreOffers", () => {
 		expect(offers.map(({ offerId }) => offerId)).toEqual(["match", "missing"])
 	})
 })
+
+describe("stat 60 filter", () => {
+	const character = { archetype: "veteran" } as Character
+	function weapon(...values: number[]): Personal {
+		return {
+			offerId: "weapon",
+			description: {
+				id: "weapon",
+				type: "weapons",
+				overrides: {
+					base_stats: values.map((value, index) => ({ name: `stat-${index}`, value: value / 100 })),
+					traits: [],
+					perks: [],
+				},
+			},
+		} as unknown as Personal
+	}
+
+	test("matches when any max stat is exactly 60", () => {
+		const item = weapon(80, 80, 60, 80, 80)
+		filterFunc(character, "credits", item, [{ stat60: ["any"] }], {})
+		expect(item.description.overrides.filter_match).toBe(0)
+	})
+
+	test("rejects weapons without a 60 max stat", () => {
+		const item = weapon(80, 80, 80, 70, 70)
+		filterFunc(character, "credits", item, [{ stat60: "any" }], {})
+		expect(item.description.overrides.filter_match).toBe(-1)
+	})
+
+	test("filters by the name of the 60 stat", () => {
+		const item = weapon(80, 80, 60, 80, 80)
+		filterFunc(character, "credits", item, [{ stat60: ["stat-1"] }, { stat60: ["stat-2"] }], {})
+		expect(item.description.overrides.filter_match).toBe(1)
+	})
+})

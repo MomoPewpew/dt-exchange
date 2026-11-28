@@ -54,6 +54,7 @@ export function ToolbarHeader(props: ToolbarHeaderProps) {
 			newHeaderAr.push(`Min Perk Rarity: ${input.minPerkRarity}`)
 		}
 		if (input.dumpStat) newHeaderAr.push(`Perfect Dump: ${capitalize(input.dumpStat)}`)
+		if (input.stat60) newHeaderAr.push(`Max 60: ${capitalize(input.stat60)}`)
 		// Statistics
 		if (input.stats?.length) {
 			const statRules: string[] = []

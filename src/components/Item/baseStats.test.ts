@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest"
 import type { BaseStat } from "../../types"
-import { calculateMaxBaseStats, findDumpStat, matchesDumpStatName } from "./baseStats"
+import {
+	calculateMaxBaseStats,
+	findDumpStat,
+	findStatsMaxingAt60,
+	matchesDumpStatName,
+} from "./baseStats"
 
 const stats = (...values: number[]): BaseStat[] =>
 	values.map((value, index) => ({ name: `stat-${index}`, value: value / 100 }))
@@ -45,6 +50,17 @@ describe("findDumpStat", () => {
 			expect(findDumpStat(maxStats)).toBeUndefined()
 		},
 	)
+})
+
+describe("findStatsMaxingAt60", () => {
+	test("returns every stat at exactly 60", () => {
+		expect(findStatsMaxingAt60(stats(80, 80, 60, 80, 80))).toEqual([{ name: "stat-2", value: 0.6 }])
+		expect(findStatsMaxingAt60(stats(60, 60, 80))).toHaveLength(2)
+	})
+
+	test("ignores stats that are not exactly 60", () => {
+		expect(findStatsMaxingAt60(stats(80, 80, 80, 79, 61))).toEqual([])
+	})
 })
 
 describe("matchesDumpStatName", () => {

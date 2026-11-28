@@ -232,6 +232,7 @@ export interface FilterRule {
 	blessing?: string[] | string
 	perk?: string[] | string
 	dumpStat?: string[] | string
+	stat60?: string[] | string
 	store?: StoreType[] | StoreType
 	minBlessingRarity?: number
 	minPerkRarity?: number
@@ -268,6 +269,7 @@ export interface FormFilterRule {
 	blessing: string
 	perk: string
 	dumpStat: string
+	stat60: string
 	store: string
 	minBlessingRarity: string
 	minPerkRarity: string

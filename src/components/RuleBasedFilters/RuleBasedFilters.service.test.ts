@@ -14,6 +14,7 @@ function formRule(overrides: Partial<FormFilterRule> = {}): FormFilterRule {
 		blessing: "",
 		perk: "",
 		dumpStat: "",
+		stat60: "",
 		store: "",
 		minBlessingRarity: "0",
 		minPerkRarity: "0",
@@ -44,6 +45,18 @@ describe("dump stat rule conversion", () => {
 		const [form] = rulesToFormData([{ dumpStat: ["Mobility", "Defences"] }])
 
 		expect(form?.dumpStat).toBe("Mobility, Defences")
+	})
+})
+
+describe("stat 60 rule conversion", () => {
+	test("round-trips the stat names", () => {
+		const [rule] = formDataToRules([formRule({ stat60: "Mobility, any" })])
+		expect(rule?.stat60).toEqual(["Mobility", "any"])
+		expect(rulesToFormData([rule!])[0]?.stat60).toBe("Mobility, any")
+	})
+
+	test("omits an empty value", () => {
+		expect(formDataToRules([formRule()])[0]?.stat60).toBeUndefined()
 	})
 })
 

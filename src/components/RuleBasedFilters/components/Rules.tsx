@@ -245,6 +245,18 @@ export function Rules(props: RulesProps) {
 							onFocus={(event) => handleFormFocus(event)}
 							onBlur={() => setFocusedRule("")}
 						/>
+						<Rule
+							label={"Any Stat Maxing at 60"}
+							type={"text"}
+							name={"stat60"}
+							index={props.index}
+							value={props.input.stat60 ?? ""}
+							focus={focusedRule}
+							placeholder={"Mobility, Defences, or any"}
+							onChange={(event) => props.onChange(props.index, event)}
+							onFocus={(event) => handleFormFocus(event)}
+							onBlur={() => setFocusedRule("")}
+						/>
 						{selectedFamily ? (
 							<>
 								<div className={"filter-rules-group-header weapon-stat-header"}>

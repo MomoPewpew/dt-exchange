@@ -9,7 +9,12 @@ import { Countdown } from "./Countdown"
 import { Item } from "./Item/Item"
 import type { DeemphasizeOption } from "./Item/Item"
 import { getBlessingDescription, getPerkDescription } from "./Item/utils"
-import { calculateMaxBaseStats, findDumpStat, matchesDumpStatName } from "./Item/baseStats"
+import {
+	calculateMaxBaseStats,
+	findDumpStat,
+	findStatsMaxingAt60,
+	matchesDumpStatName,
+} from "./Item/baseStats"
 import { calculateItemPower, calculateUnroundedItemPower } from "./Item/powerLevel"
 import { getWeaponFamily, matchesWeaponFamilyStats } from "../weaponCatalog"
 import { matchesCurioStat } from "../curioStats"
@@ -115,7 +120,7 @@ export function filterFunc(
 		if (target.rarities?.length && !target.rarities.includes(offer.description.overrides.rarity)) {
 			return false
 		}
-		const needsMaxStats = target.dumpStat || target.stats || target.weaponStats
+		const needsMaxStats = target.dumpStat || target.stat60 || target.stats || target.weaponStats
 		const maxStats = needsMaxStats
 			? calculateMaxBaseStats(
 					offer.description.overrides.base_stats ?? [],
@@ -277,6 +282,15 @@ export function filterFunc(
 			const dumpStatPass = dumpStatName && matchesDumpStatName(dumpStatName, arr)
 
 			if (!dumpStatPass) return false
+		}
+
+		if (target.stat60) {
+			arr = typeof target.stat60 === "string" ? [target.stat60] : target.stat60
+			const stat60Pass = findStatsMaxingAt60(maxStats ?? []).some((stat) =>
+				matchesDumpStatName(localisation[stat.name].display_name, arr),
+			)
+
+			if (!stat60Pass) return false
 		}
 
 		if (target.stats) {

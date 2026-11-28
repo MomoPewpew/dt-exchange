@@ -38,6 +38,7 @@ export function RuleBasedFilters(props: Props) {
 			type: "",
 			blessing: "",
 			dumpStat: "",
+			stat60: "",
 			minBlessingRarity: "0",
 			perk: "",
 			minPerkRarity: "0",
@@ -130,6 +131,7 @@ export function RuleBasedFilters(props: Props) {
 				weaponStats: familyDoesNotFit || selectingCurio ? [] : data[index]!.weaponStats,
 				stats: selectingCurio ? [] : data[index]!.stats,
 				dumpStat: selectingCurio ? "" : data[index]!.dumpStat,
+				stat60: selectingCurio ? "" : data[index]!.stat60,
 				curioStat: selectingCurio ? data[index]!.curioStat : "",
 				minCurioStat: selectingCurio ? data[index]!.minCurioStat : "",
 			}
