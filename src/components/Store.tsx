@@ -11,7 +11,13 @@ import type { DeemphasizeOption } from "./Item/Item"
 import { calculateUnroundedItemPower } from "./Item/powerLevel"
 import { useEffect } from "react"
 import { filterFunc } from "../filter"
-import { getPerfectItem, isOwned, recordPurchase, type Collection } from "../collection"
+import {
+	getPerfectItem,
+	isOwned,
+	offerToGear,
+	recordPurchase,
+	type Collection,
+} from "../collection"
 import { useCollection } from "../hooks/useCollection"
 
 const sortOptions = {
@@ -128,14 +134,15 @@ export function Store({
 		const completed = store?.personal.filter((offer) => offer.state === "completed") ?? []
 		if (!completed.length) return
 		updateCollection((current) =>
-			completed.reduce((collection, offer) => {
-				const item = getPerfectItem(offer, (name) => localisation[name].display_name)
-				return item
-					? recordPurchase(collection, character.archetype, offer.offerId, item)
-					: collection
-			}, current),
+			completed.reduce(
+				(collection, offer) =>
+					getPerfectItem(offer)
+						? recordPurchase(collection, offerToGear(offer, character.id))
+						: collection,
+				current,
+			),
 		)
-	}, [store, character.archetype, updateCollection])
+	}, [store, character.id, updateCollection])
 
 	if (!store) {
 		return <Loading />
@@ -170,7 +177,7 @@ export function Store({
 			</Text>
 			{store.personal
 				.filter(filterOptions[filterOption](items))
-				.filter((offer) => !hideOwned || !isOfferOwned(offer, character.archetype, collection))
+				.filter((offer) => !hideOwned || !isOfferOwned(offer, character.id, collection))
 				.sort((a, b) => compareStoreOffers(a, b, sortOption, matchesFirst))
 				.map((offer) => {
 					return (
@@ -190,8 +197,12 @@ export function Store({
 }
 
 /** Bought this rotation, or a perfect item that's already in the player's collection. */
-export function isOfferOwned(offer: Personal, archetype: string, collection: Collection): boolean {
+export function isOfferOwned(
+	offer: Personal,
+	characterId: string,
+	collection: Collection,
+): boolean {
 	if (offer.state === "completed") return true
-	const perfect = getPerfectItem(offer, (name) => localisation[name].display_name)
-	return !!perfect && isOwned(collection, archetype, perfect)
+	const perfect = getPerfectItem(offer)
+	return !!perfect && isOwned(collection, characterId, perfect)
 }

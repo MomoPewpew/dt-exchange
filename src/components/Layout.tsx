@@ -198,7 +198,7 @@ export function Layout() {
 
 			<div className="sort-row">
 				<label htmlFor="hide-owned">
-					<Text>Hide owned (bought, or perfect and in your collection): </Text>
+					<Text>Hide owned (bought, or you have as many as you want): </Text>
 				</label>
 				<input
 					type="checkbox"
@@ -210,7 +210,7 @@ export function Layout() {
 
 			<div className="sort-row">
 				<label htmlFor="show-collection">
-					<Text>Edit perfect-item collection: </Text>
+					<Text>Collection &amp; wanted counts: </Text>
 				</label>
 				<input
 					type="checkbox"

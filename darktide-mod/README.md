@@ -20,8 +20,10 @@ The mod writes `%APPDATA%/Fatshark/Darktide/dt_exchange_gear.json`. Under Steam 
 <steam library>/steamapps/compatdata/1361210/pfx/drive_c/users/steamuser/AppData/Roaming/Fatshark/Darktide/dt_exchange_gear.json
 ```
 
-Open the dashboard, tick "Edit perfect-item collection", paste the file's contents and press
-"Save collection". A game export is merged into your collection: perfect weapons are added, and
-relic counts are raised to what you own. Nothing you marked manually is removed.
+Open the dashboard, tick "Collection & wanted counts", and load the file (or paste it and press
+"Import"). The export replaces what the extension knows you own, per character; shop purchases
+made after the export are kept. Each item also records whether you favourited it, which the
+dashboard uses to list perfect items you haven't favourited and favourited items that aren't
+perfect.
 
 The file contains your item data (no login details). Don't share it if you'd rather keep that private.

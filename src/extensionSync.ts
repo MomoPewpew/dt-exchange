@@ -35,7 +35,7 @@ async function sync() {
 				current = emptyCollection()
 			}
 			const updated = stored.pendingPurchases.reduce(
-				(collection, p) => recordPurchase(collection, p.archetype, p.offerId, p.item),
+				(collection, p) => recordPurchase(collection, p.gear),
 				current,
 			)
 			localStorage.setItem(COLLECTION_KEY, JSON.stringify(updated))

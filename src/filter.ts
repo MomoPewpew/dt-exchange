@@ -36,8 +36,8 @@ export function filterFunc(
 		}
 
 		if (target.unowned) {
-			const perfect = getPerfectItem(offer, (name) => localisation[name].display_name)
-			if (!perfect || (collection && isOwned(collection, char.archetype, perfect))) return false
+			const perfect = getPerfectItem(offer)
+			if (!perfect || (collection && isOwned(collection, char.id, perfect))) return false
 		}
 		const needsMaxStats = target.dumpStat || target.stat60 || target.stats || target.weaponStats
 		const maxStats = needsMaxStats

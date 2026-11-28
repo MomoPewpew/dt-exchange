@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest"
 import { checkShops, type Fetcher } from "./shopCheck"
-import { addOwned, emptyCollection, getPerfectItem } from "./collection"
+import { addManual, emptyCollection, getPerfectItem, isOwned } from "./collection"
 import localisation from "./localisation"
 import type { Personal } from "./types"
 import { newerUser } from "./extensionStorage"
@@ -51,7 +51,7 @@ describe("checkShops", () => {
 		]
 		const result = await checkShops(fakeFetcher(offers), rules, emptyCollection(), new Set())
 		expect(result.hits.map((hit) => hit.offerId)).toEqual(["perfect"])
-		expect(result.purchases.map((p) => [p.offerId, p.archetype])).toEqual([["bought", "zealot"]])
+		expect(result.purchases.map((p) => [p.offerId, p.gear.characterId])).toEqual([["bought", "c1"]])
 		expect(result.nextRotationEnd).toBeGreaterThan(Date.now())
 
 		const again = await checkShops(
@@ -69,9 +69,9 @@ describe("checkShops", () => {
 			offers[0] as unknown as Personal,
 			(name) => localisation[name].display_name,
 		)!
-		const owned = addOwned(emptyCollection(), "zealot", perfect)
+		const owned = addManual(emptyCollection(), "c1", offers[0] as unknown as Personal)
 		expect((await checkShops(fakeFetcher(offers), rules, owned, new Set())).hits).toEqual([])
-		expect(addOwned(emptyCollection(), "psyker", perfect).weapons["zealot"]).toBeUndefined()
+		expect(isOwned(owned, "c2", perfect)).toBe(false)
 		expect(
 			(await checkShops(fakeFetcher(offers), [{}], emptyCollection(), new Set())).hits,
 		).toEqual([])

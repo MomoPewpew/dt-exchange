@@ -102,7 +102,7 @@ export function Item({
 					) : (
 						<WeaponLayout offer={offer} items={items} />
 					)}
-					<CollectionStatus offer={offer} archetype={character.archetype} />
+					<CollectionStatus offer={offer} characterId={character.id} />
 				</div>
 			</div>
 

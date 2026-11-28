@@ -1,0 +1,55 @@
+.collection-editor {
+	display: flex;
+	flex-direction: column;
+	gap: 1em;
+	width: 100%;
+}
+
+.collection-editor section {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5em;
+}
+
+.collection-editor-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.75em;
+}
+
+.collection-file input {
+	display: none;
+}
+
+.collection-number {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4em;
+}
+
+.collection-editor input[type="number"] {
+	width: 4em;
+	background: transparent;
+	color: inherit;
+	border: 1px solid currentColor;
+	padding: 0.2em 0.4em;
+	font: inherit;
+}
+
+.collection-table {
+	border-collapse: collapse;
+	font-size: 0.9em;
+	color: inherit;
+}
+
+.collection-table th,
+.collection-table td {
+	text-align: left;
+	padding: 0.25em 0.75em 0.25em 0;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.collection-editor code {
+	font-size: 0.9em;
+}

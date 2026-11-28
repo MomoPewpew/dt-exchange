@@ -1,8 +1,7 @@
 import { describe, expect, test } from "vitest"
 import type { BaseStat, Personal, Character } from "../types"
 import { compareStoreOffers, filterFunc, isOfferOwned } from "./Store"
-import { addOwned, emptyCollection, getPerfectItem } from "../collection"
-import localisation from "../localisation"
+import { addManual, emptyCollection } from "../collection"
 
 const stats = (total: number): BaseStat[] => [{ name: "damage", value: total / 100 }]
 
@@ -140,13 +139,12 @@ describe("isOfferOwned", () => {
 
 	test("treats bought offers and collected perfect items as owned", () => {
 		const perfect = knife([80, 80, 80, 80, 60])
-		const item = getPerfectItem(perfect, (name) => localisation[name].display_name)!
-		const collection = addOwned(emptyCollection(), "zealot", item)
-		expect(isOfferOwned(perfect, "zealot", collection)).toBe(true)
-		expect(isOfferOwned(perfect, "psyker", collection)).toBe(false)
-		expect(
-			isOfferOwned(knife([80, 80, 80, 70, 70], "completed"), "zealot", emptyCollection()),
-		).toBe(true)
-		expect(isOfferOwned(knife([80, 80, 80, 70, 70]), "zealot", collection)).toBe(false)
+		const collection = addManual(emptyCollection(), "c1", perfect)
+		expect(isOfferOwned(perfect, "c1", collection)).toBe(true)
+		expect(isOfferOwned(perfect, "c2", collection)).toBe(false)
+		expect(isOfferOwned(knife([80, 80, 80, 70, 70], "completed"), "c1", emptyCollection())).toBe(
+			true,
+		)
+		expect(isOfferOwned(knife([80, 80, 80, 70, 70]), "c1", collection)).toBe(false)
 	})
 })

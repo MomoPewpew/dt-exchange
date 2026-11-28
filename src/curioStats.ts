@@ -17,7 +17,7 @@ export const CURIO_STAT_LIMITS: Record<CurioStat, { min: number; max: number }> 
 	wound: { min: 1, max: 1 },
 }
 
-const CURIO_TRAIT_IDS: Record<CurioStat, string> = {
+export const CURIO_TRAIT_IDS: Record<CurioStat, string> = {
 	toughness: "content/items/traits/gadget_inate_trait/trait_inate_gadget_toughness",
 	health: "content/items/traits/gadget_inate_trait/trait_inate_gadget_health",
 	stamina: "content/items/traits/gadget_inate_trait/trait_inate_gadget_stamina",

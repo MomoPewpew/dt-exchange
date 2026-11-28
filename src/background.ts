@@ -1,7 +1,7 @@
 import browser from "webextension-polyfill"
 import { createFetcher } from "./utils"
 import { checkShops, type ShopHit } from "./shopCheck"
-import { emptyCollection, recordPurchase } from "./collection"
+import { emptyCollection, parseCollection, recordPurchase, type Collection } from "./collection"
 import type { ExtensionMessage, ExtensionState, LastCheck } from "./extensionStorage"
 import type { User } from "./types"
 
@@ -93,6 +93,15 @@ function describe(hit: ShopHit) {
 	return `${hit.characterName} (${hit.archetype}, ${store}): ${hit.itemName}, ${hit.label}`
 }
 
+/** The dashboard's collection as last synced; anything unreadable (e.g. an old format) counts as empty. */
+function storedCollection(state: ExtensionState): Collection {
+	try {
+		return state.collection ? parseCollection(JSON.stringify(state.collection)) : emptyCollection()
+	} catch {
+		return emptyCollection()
+	}
+}
+
 async function runCheck(manual: boolean): Promise<LastCheck> {
 	const state = (await browser.storage.local.get(null)) as ExtensionState
 	let lastCheck: LastCheck
@@ -103,12 +112,8 @@ async function runCheck(manual: boolean): Promise<LastCheck> {
 			)
 		const user = await freshUser(state.user)
 		const notified = new Set(state.notifiedOffers ?? [])
-		const result = await checkShops(
-			createFetcher(user),
-			state.rules ?? [],
-			state.collection ?? emptyCollection(),
-			notified,
-		)
+		const stored = storedCollection(state)
+		const result = await checkShops(createFetcher(user), state.rules ?? [], stored, notified)
 
 		if (result.hits.length > 3) {
 			await notify(
@@ -132,8 +137,8 @@ async function runCheck(manual: boolean): Promise<LastCheck> {
 		// dashboard, whose collection is the one that gets saved.
 		if (result.purchases.length) {
 			const collection = result.purchases.reduce(
-				(current, p) => recordPurchase(current, p.archetype, p.offerId, p.item),
-				state.collection ?? emptyCollection(),
+				(current, p) => recordPurchase(current, p.gear),
+				stored,
 			)
 			const pending = [...(state.pendingPurchases ?? [])]
 			for (const purchase of result.purchases) {

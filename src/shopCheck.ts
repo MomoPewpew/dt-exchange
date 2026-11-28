@@ -1,6 +1,6 @@
 import type { FilterRule, Items, MasterData, Store, StoreType, Summary } from "./types"
 import { filterFunc } from "./filter"
-import { getPerfectItem, type Collection, type PerfectItem } from "./collection"
+import { getPerfectItem, offerToGear, type Collection, type GameGear } from "./collection"
 import localisation from "./localisation"
 
 export type Fetcher = <T>(path: string) => Promise<T>
@@ -17,8 +17,8 @@ export interface ShopHit {
 /** A perfect offer the player bought, to be added to their collection. */
 export interface Purchase {
 	offerId: string
-	archetype: string
-	item: PerfectItem
+	/** The bought item in the export's gear shape, owned by the buying character. */
+	gear: GameGear
 }
 
 export interface ShopCheckResult {
@@ -80,14 +80,14 @@ export async function checkShops(
 			if (end && (!nextRotationEnd || end < nextRotationEnd)) nextRotationEnd = end
 			for (const offer of store.personal) {
 				if (offer.state === "completed") {
-					const item = getPerfectItem(offer, (name) => localisation[name].display_name)
-					if (item) purchases.push({ offerId: offer.offerId, archetype: character.archetype, item })
+					if (getPerfectItem(offer))
+						purchases.push({ offerId: offer.offerId, gear: offerToGear(offer, character.id) })
 					continue
 				}
 				if (!targets.length || alreadyNotified.has(offer.offerId)) continue
 				filterFunc(character, storeType, offer, targets, items, collection)
 				if ((offer.description.overrides.filter_match ?? -1) < 0) continue
-				const perfect = getPerfectItem(offer, (name) => localisation[name].display_name)
+				const perfect = getPerfectItem(offer)
 				hits.push({
 					offerId: offer.offerId,
 					characterName: character.name,

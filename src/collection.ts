@@ -2,34 +2,88 @@ import type { BaseStat, Personal } from "./types"
 import {
 	CURIO_STAT_LABELS,
 	CURIO_STAT_LIMITS,
+	CURIO_TRAIT_IDS,
 	findCurioMainStat,
 	type CurioStat,
 } from "./curioStats"
 import { getWeaponFamilyForItem } from "./weaponCatalog"
 import { calculateMaxBaseStats, findDumpStat } from "./components/Item/baseStats"
+import localisation from "./localisation"
 
-/** How many max-roll relics of one stat a class needs before that stat counts as owned. */
-export const RELIC_TARGET = 3
+/** One item from the in-game export mod (the backend's own gear shape). */
+export interface GameGear {
+	uuid: string
+	characterId?: string
+	slots?: string[]
+	masterDataInstance?: { id?: string; overrides?: Record<string, unknown> }
+	/** Favourited in game (export version 2+; absent in older exports and shop purchases). */
+	favorite?: boolean
+}
+
+export interface GameGearExport {
+	source?: string
+	version?: number
+	/** Seconds since the epoch, from the game's clock. */
+	exportedAt?: number
+	items: GameGear[]
+}
+
+/** An item added after the last export: bought in a shop, or marked by hand. */
+export interface Addition {
+	item: GameGear
+	/** Milliseconds since the epoch. */
+	addedAt: number
+	source: "purchase" | "manual"
+}
+
+export type RelicStat = Exclude<CurioStat, "wound">
+export const RELIC_STATS: RelicStat[] = ["toughness", "health", "stamina"]
+export const DEFAULT_WEAPON_TARGET = 1
+export const DEFAULT_RELIC_TARGET = 3
+
+/** How many copies of each perfect item the player wants per character. */
+export interface Targets {
+	/** Wanted copies of every weapon family + dump stat combination without its own entry. */
+	weapon: number
+	/** Wanted max-roll relics per main stat. */
+	relics: Record<RelicStat, number>
+	/** Per-combination overrides, keyed by `weaponKey()`. */
+	weapons: Record<string, number>
+}
 
 /**
- * The player's own record of perfect items, keyed by class (character archetype).
- * Weapons: family id -> "all" (every dump stat owned) or the family stat ids owned with a 60 dump.
- * Relics: number of max-roll relics owned per main stat.
+ * The player's inventory: the latest in-game export exactly as the mod wrote it, plus items gained
+ * since. Ownership is counted per character from these items.
  */
 export interface Collection {
-	version: 1
-	weapons: Record<string, Record<string, "all" | string[]>>
-	relics: Record<string, Partial<Record<CurioStat, number>>>
-	/** Offer ids already recorded automatically, so a completed offer is only counted once. */
-	recordedOffers?: string[]
+	version: 2
+	export?: GameGearExport
+	additions: Addition[]
+	/** Offer ids already recorded as purchases, so a completed offer is only counted once. */
+	recordedOffers: string[]
+	targets: Targets
 }
 
 export type PerfectItem =
 	| { kind: "weapon"; familyId: string; statId: string; label: string }
-	| { kind: "relic"; stat: CurioStat; label: string }
+	| { kind: "relic"; stat: RelicStat; label: string }
+
+export const defaultStatName = (name: string) => localisation[name]?.display_name ?? name
+
+export function defaultTargets(): Targets {
+	return {
+		weapon: DEFAULT_WEAPON_TARGET,
+		relics: {
+			toughness: DEFAULT_RELIC_TARGET,
+			health: DEFAULT_RELIC_TARGET,
+			stamina: DEFAULT_RELIC_TARGET,
+		},
+		weapons: {},
+	}
+}
 
 export function emptyCollection(): Collection {
-	return { version: 1, weapons: {}, relics: {} }
+	return { version: 2, additions: [], recordedOffers: [], targets: defaultTargets() }
 }
 
 /**
@@ -38,13 +92,14 @@ export function emptyCollection(): Collection {
  */
 export function getPerfectItem(
 	offer: Personal,
-	getStatName: (statName: string) => string,
+	getStatName: (statName: string) => string = defaultStatName,
 ): PerfectItem | undefined {
 	const overrides = offer.description.overrides
 
 	if (offer.description.type === "gadget") {
 		const main = findCurioMainStat(overrides.traits ?? [])
-		if (!main || main.value !== CURIO_STAT_LIMITS[main.stat].max) return undefined
+		if (!main || main.stat === "wound" || main.value !== CURIO_STAT_LIMITS[main.stat].max)
+			return undefined
 		return {
 			kind: "relic",
 			stat: main.stat,
@@ -56,10 +111,10 @@ export function getPerfectItem(
 	const maxStats = calculateMaxBaseStats(overrides.base_stats, overrides.expertise_stat_increases)
 	const dump = findDumpStat(maxStats)
 	if (!dump) return undefined
-	return weaponKey(offer.description.id, dump, getStatName)
+	return perfectWeapon(offer.description.id, dump, getStatName)
 }
 
-function weaponKey(
+function perfectWeapon(
 	itemId: string,
 	dump: BaseStat,
 	getStatName: (statName: string) => string,
@@ -75,209 +130,300 @@ function weaponKey(
 	}
 }
 
-export function relicCount(collection: Collection, cls: string, stat: CurioStat): number {
-	return collection.relics[cls]?.[stat] ?? 0
+export function weaponKey(familyId: string, statId: string) {
+	return `${familyId}:${statId}`
 }
 
-export function isOwned(collection: Collection, cls: string, item: PerfectItem): boolean {
-	if (item.kind === "relic") return relicCount(collection, cls, item.stat) >= RELIC_TARGET
-	const owned = collection.weapons[cls]?.[item.familyId]
-	return owned === "all" || (!!owned && owned.includes(item.statId))
+/** Identifies a perfect item regardless of which copy it is. */
+export function itemKey(item: PerfectItem) {
+	return item.kind === "weapon" ? weaponKey(item.familyId, item.statId) : `relic:${item.stat}`
 }
 
-/** Record one more copy of the item. Weapons become owned; relics increase their count. */
-export function addOwned(collection: Collection, cls: string, item: PerfectItem): Collection {
-	if (item.kind === "relic") {
-		return {
-			...collection,
-			relics: {
-				...collection.relics,
-				[cls]: {
-					...collection.relics[cls],
-					[item.stat]: relicCount(collection, cls, item.stat) + 1,
-				},
-			},
-		}
-	}
-	if (isOwned(collection, cls, item)) return collection
-	const owned = collection.weapons[cls]?.[item.familyId]
-	const stats = Array.isArray(owned) ? owned : []
+export function targetFor(collection: Collection, item: PerfectItem): number {
+	const { targets } = collection
+	if (item.kind === "relic") return targets.relics[item.stat] ?? DEFAULT_RELIC_TARGET
+	return targets.weapons[weaponKey(item.familyId, item.statId)] ?? targets.weapon
+}
+
+/** Read an exported item like a shop offer, so the same perfect-item rules apply to both. */
+export function gearToOffer(gear: GameGear): Personal | undefined {
+	const id = gear.masterDataInstance?.id
+	if (!id) return undefined
+	// Lua's JSON encoder writes empty lists as {}, so coerce the list fields back to arrays.
+	const raw = gear.masterDataInstance?.overrides ?? {}
+	const list = (value: unknown) => (Array.isArray(value) ? value : [])
 	return {
-		...collection,
-		weapons: {
-			...collection.weapons,
-			[cls]: { ...collection.weapons[cls], [item.familyId]: [...stats, item.statId] },
+		offerId: gear.uuid,
+		description: {
+			id,
+			type: id.includes("/gadgets/") ? "gadget" : "weapon",
+			overrides: {
+				...raw,
+				traits: list(raw["traits"]),
+				perks: list(raw["perks"]),
+				base_stats: list(raw["base_stats"]),
+				expertise_stat_increases: list(raw["expertise_stat_increases"]),
+			},
+		},
+	} as unknown as Personal
+}
+
+/** Store a shop offer in the export's gear shape, owned by the given character. */
+export function offerToGear(offer: Personal, characterId: string): GameGear {
+	const { filter_match: _ignored, ...overrides } = offer.description.overrides
+	return {
+		uuid: offer.offerId,
+		characterId,
+		masterDataInstance: {
+			id: offer.description.id,
+			overrides: JSON.parse(JSON.stringify(overrides)),
 		},
 	}
 }
 
-/**
- * Undo one copy. Relics decrease their count. A weapon family marked "all" is expanded to the
- * family's stats minus this one, so the other dump stats stay owned.
- */
-export function removeOwned(
+export function allGear(collection: Collection): GameGear[] {
+	return [...(collection.export?.items ?? []), ...collection.additions.map(({ item }) => item)]
+}
+
+/** characterId -> item key -> copies owned */
+export type OwnedIndex = Map<string, Map<string, number>>
+
+const indexCache = new WeakMap<
+	Collection,
+	{ getStatName: (name: string) => string; index: OwnedIndex }
+>()
+
+/** Count every character's perfect items. Cached per collection object. */
+export function ownedIndex(
 	collection: Collection,
-	cls: string,
-	item: PerfectItem,
-	familyStatIds: string[] = [],
-): Collection {
-	if (item.kind === "relic") {
-		return {
-			...collection,
-			relics: {
-				...collection.relics,
-				[cls]: {
-					...collection.relics[cls],
-					[item.stat]: Math.max(relicCount(collection, cls, item.stat) - 1, 0),
-				},
-			},
-		}
+	getStatName: (statName: string) => string = defaultStatName,
+): OwnedIndex {
+	const cached = indexCache.get(collection)
+	if (cached?.getStatName === getStatName) return cached.index
+	const index: OwnedIndex = new Map()
+	for (const gear of allGear(collection)) {
+		if (!gear.characterId) continue
+		const offer = gearToOffer(gear)
+		const item = offer && getPerfectItem(offer, getStatName)
+		if (!item) continue
+		const counts = index.get(gear.characterId) ?? new Map<string, number>()
+		index.set(gear.characterId, counts)
+		const key = itemKey(item)
+		counts.set(key, (counts.get(key) ?? 0) + 1)
 	}
-	const owned = collection.weapons[cls]?.[item.familyId]
-	if (!owned) return collection
-	const stats = (owned === "all" ? familyStatIds : owned).filter((id) => id !== item.statId)
-	const classWeapons = { ...collection.weapons[cls] }
-	if (stats.length) classWeapons[item.familyId] = stats
-	else delete classWeapons[item.familyId]
-	return { ...collection, weapons: { ...collection.weapons, [cls]: classWeapons } }
+	indexCache.set(collection, { getStatName, index })
+	return index
+}
+
+export function ownedCount(
+	collection: Collection,
+	characterId: string,
+	item: PerfectItem,
+	getStatName?: (statName: string) => string,
+): number {
+	return ownedIndex(collection, getStatName).get(characterId)?.get(itemKey(item)) ?? 0
+}
+
+/** Whether the character already has as many copies as the player wants. */
+export function isOwned(
+	collection: Collection,
+	characterId: string,
+	item: PerfectItem,
+	getStatName?: (statName: string) => string,
+): boolean {
+	return ownedCount(collection, characterId, item, getStatName) >= targetFor(collection, item)
+}
+
+function addItem(collection: Collection, item: GameGear, source: Addition["source"]): Collection {
+	if (allGear(collection).some((gear) => gear.uuid === item.uuid)) return collection
+	return {
+		...collection,
+		additions: [...collection.additions, { item, addedAt: Date.now(), source }],
+	}
+}
+
+/** The player says they own this offer's item (on this character). */
+export function addManual(
+	collection: Collection,
+	characterId: string,
+	offer: Personal,
+): Collection {
+	return addItem(collection, offerToGear(offer, characterId), "manual")
+}
+
+/** Remove an item added since the last export (a purchase or manual mark). */
+export function removeAddition(collection: Collection, uuid: string): Collection {
+	return { ...collection, additions: collection.additions.filter(({ item }) => item.uuid !== uuid) }
+}
+
+/** Uuids of additions on this character that count as the given perfect item, newest first. */
+export function additionsFor(
+	collection: Collection,
+	characterId: string,
+	item: PerfectItem,
+	getStatName: (statName: string) => string = defaultStatName,
+): Addition[] {
+	const key = itemKey(item)
+	return collection.additions
+		.filter(({ item: gear }) => {
+			if (gear.characterId !== characterId) return false
+			const offer = gearToOffer(gear)
+			const perfect = offer && getPerfectItem(offer, getStatName)
+			return !!perfect && itemKey(perfect) === key
+		})
+		.sort((a, b) => b.addedAt - a.addedAt)
 }
 
 /** Record a completed (bought) offer once, keyed by its offer id. */
-export function recordPurchase(
-	collection: Collection,
-	cls: string,
-	offerId: string,
-	item: PerfectItem,
-): Collection {
-	if (collection.recordedOffers?.includes(offerId)) return collection
+export function recordPurchase(collection: Collection, gear: GameGear): Collection {
+	if (collection.recordedOffers.includes(gear.uuid)) return collection
 	return {
-		...addOwned(collection, cls, item),
-		recordedOffers: [...(collection.recordedOffers ?? []), offerId],
+		...addItem(collection, gear, "purchase"),
+		recordedOffers: [...collection.recordedOffers, gear.uuid],
 	}
-}
-
-/** Parse and validate imported collection JSON. Throws with a readable message when invalid. */
-export function parseCollection(json: string): Collection {
-	const data = JSON.parse(json)
-	if (!data || typeof data !== "object") throw new Error("Collection must be a JSON object")
-	const weapons = data.weapons ?? {}
-	const relics = data.relics ?? {}
-	for (const [cls, families] of Object.entries(weapons)) {
-		for (const [familyId, owned] of Object.entries(families as object)) {
-			if (
-				owned !== "all" &&
-				!(Array.isArray(owned) && owned.every((id) => typeof id === "string"))
-			) {
-				throw new Error(`weapons.${cls}.${familyId} must be "all" or a list of stat ids`)
-			}
-		}
-	}
-	for (const [cls, counts] of Object.entries(relics)) {
-		for (const [stat, count] of Object.entries(counts as object)) {
-			if (!(stat in CURIO_STAT_LIMITS) || typeof count !== "number" || count < 0) {
-				throw new Error(`relics.${cls}.${stat} must be a known stat with a non-negative count`)
-			}
-		}
-	}
-	return {
-		version: 1,
-		weapons,
-		relics,
-		...(Array.isArray(data.recordedOffers) ? { recordedOffers: data.recordedOffers } : {}),
-	}
-}
-
-/** One item from the in-game export mod (the backend's own gear shape). */
-export interface GameGear {
-	uuid: string
-	characterId?: string
-	slots?: string[]
-	masterDataInstance?: { id?: string; overrides?: Record<string, unknown> }
-}
-
-export interface GameGearExport {
-	source?: string
-	version?: number
-	items: GameGear[]
 }
 
 export function isGameGearExport(data: unknown): data is GameGearExport {
 	return !!data && typeof data === "object" && Array.isArray((data as GameGearExport).items)
 }
 
-export interface GameImportResult {
+export interface ImportResult {
 	collection: Collection
-	weapons: number
-	relics: number
 	scanned: number
-	unknownCharacters: number
+	/** Additions dropped because the export is newer and already contains them. */
+	replaced: number
+	kept: number
 }
 
 /**
- * Merge the player's real inventory into the collection. Perfect weapons are added; relic counts
- * are raised to what the inventory actually holds (never lowered, so manual marks survive).
+ * Make an export the new source of truth. Additions from before the export are dropped (the
+ * export already has them); later ones are kept. Targets and the purchase record survive.
  */
-export function importGameGear(
+export function importExport(collection: Collection, data: GameGearExport): ImportResult {
+	const exportedAt = data.exportedAt ? data.exportedAt * 1000 : Number.POSITIVE_INFINITY
+	const additions = collection.additions.filter(({ addedAt }) => addedAt > exportedAt)
+	return {
+		collection: { ...collection, export: data, additions },
+		scanned: data.items.length,
+		replaced: collection.additions.length - additions.length,
+		kept: additions.length,
+	}
+}
+
+export function setWeaponTarget(
 	collection: Collection,
-	data: GameGearExport,
-	archetypeByCharacterId: Record<string, string>,
-	getStatName: (statName: string) => string,
-): GameImportResult {
-	let result = collection
-	let weapons = 0
-	let unknownCharacters = 0
-	const relicCounts: Record<string, Partial<Record<CurioStat, number>>> = {}
+	familyId: string,
+	statId: string,
+	count: number | undefined,
+): Collection {
+	const weapons = { ...collection.targets.weapons }
+	const key = weaponKey(familyId, statId)
+	if (count === undefined || count === collection.targets.weapon) delete weapons[key]
+	else weapons[key] = Math.max(0, Math.round(count))
+	return { ...collection, targets: { ...collection.targets, weapons } }
+}
 
-	for (const gear of data.items) {
-		const id = gear.masterDataInstance?.id
-		if (!id) continue
-		const archetype = gear.characterId ? archetypeByCharacterId[gear.characterId] : undefined
-		if (!archetype) {
-			unknownCharacters++
-			continue
-		}
-		// Lua's JSON encoder writes empty lists as {}, so coerce the list fields back to arrays.
-		const raw = gear.masterDataInstance?.overrides ?? {}
-		const list = (value: unknown) => (Array.isArray(value) ? value : [])
-		const overrides = {
-			...raw,
-			traits: list(raw["traits"]),
-			perks: list(raw["perks"]),
-			base_stats: list(raw["base_stats"]),
-			...(Array.isArray(raw["expertise_stat_increases"]) ? {} : { expertise_stat_increases: [] }),
-		}
-		const offer = {
-			offerId: gear.uuid,
-			description: {
-				id,
-				type: id.includes("/gadgets/") ? "gadget" : "weapons",
-				overrides,
+export function setTarget(collection: Collection, item: PerfectItem, count: number): Collection {
+	if (item.kind === "weapon") return setWeaponTarget(collection, item.familyId, item.statId, count)
+	return {
+		...collection,
+		targets: {
+			...collection.targets,
+			relics: { ...collection.targets.relics, [item.stat]: Math.max(0, Math.round(count)) },
+		},
+	}
+}
+
+function count(value: unknown, fallback: number): number {
+	return typeof value === "number" && Number.isFinite(value) && value >= 0
+		? Math.round(value)
+		: fallback
+}
+
+/**
+ * Parse stored or pasted collection JSON. A raw export is accepted too. Data from the old per-class
+ * format (version 1) can't be mapped to characters and is discarded. Throws when invalid.
+ */
+export function parseCollection(json: string): Collection {
+	const data = JSON.parse(json)
+	if (!data || typeof data !== "object") throw new Error("Collection must be a JSON object")
+	if (isGameGearExport(data)) return importExport(emptyCollection(), data).collection
+	if (data.version !== 2) return emptyCollection()
+	if (data.export !== undefined && !isGameGearExport(data.export))
+		throw new Error("export must be an in-game export with an items list")
+	if (data.additions !== undefined && !Array.isArray(data.additions))
+		throw new Error("additions must be a list")
+	const defaults = defaultTargets()
+	const targets = data.targets ?? {}
+	const weapons: Record<string, number> = {}
+	for (const [key, value] of Object.entries(targets.weapons ?? {})) {
+		if (typeof value !== "number" || value < 0)
+			throw new Error(`targets.weapons.${key} must be a non-negative number`)
+		weapons[key] = Math.round(value)
+	}
+	return {
+		version: 2,
+		...(data.export ? { export: data.export } : {}),
+		additions: (data.additions ?? []).filter(
+			(addition: Addition) => addition?.item && typeof addition.item.uuid === "string",
+		),
+		recordedOffers: Array.isArray(data.recordedOffers)
+			? data.recordedOffers.filter((id: unknown) => typeof id === "string")
+			: [],
+		targets: {
+			weapon: count(targets.weapon, defaults.weapon),
+			relics: {
+				toughness: count(targets.relics?.toughness, defaults.relics.toughness),
+				health: count(targets.relics?.health, defaults.relics.health),
+				stamina: count(targets.relics?.stamina, defaults.relics.stamina),
 			},
-		} as unknown as Personal
+			weapons,
+		},
+	}
+}
+
+export interface FavoriteMismatches {
+	/** Perfect items you haven't favourited (so you might scrap them by accident). */
+	unfavoritedPerfect: { gear: GameGear; item: PerfectItem }[]
+	/** Favourited items that aren't perfect. */
+	favoritedImperfect: GameGear[]
+	/** Favourited wound curios, left out because wound isn't tracked. */
+	skippedWound: number
+}
+
+function isWoundCurio(offer: Personal) {
+	const traits = offer.description.overrides.traits ?? []
+	return (
+		offer.description.type === "gadget" &&
+		!findCurioMainStat(traits) &&
+		traits.some(({ id }) => id === CURIO_TRAIT_IDS.wound)
+	)
+}
+
+/**
+ * Compare favourites with perfection, using the latest export. Undefined when the export doesn't
+ * record favourites (made with an older version of the mod).
+ */
+export function favoriteMismatches(
+	collection: Collection,
+	getStatName: (statName: string) => string = defaultStatName,
+): FavoriteMismatches | undefined {
+	const items = collection.export?.items ?? []
+	if (!items.some((gear) => typeof gear.favorite === "boolean")) return undefined
+	const result: FavoriteMismatches = {
+		unfavoritedPerfect: [],
+		favoritedImperfect: [],
+		skippedWound: 0,
+	}
+	for (const gear of items) {
+		const offer = gearToOffer(gear)
+		if (!offer) continue
 		const item = getPerfectItem(offer, getStatName)
-		if (!item) continue
-		if (item.kind === "weapon") {
-			if (!isOwned(result, archetype, item)) weapons++
-			result = addOwned(result, archetype, item)
-		} else {
-			const counts = (relicCounts[archetype] ??= {})
-			counts[item.stat] = (counts[item.stat] ?? 0) + 1
+		if (item && !gear.favorite) result.unfavoritedPerfect.push({ gear, item })
+		else if (!item && gear.favorite) {
+			if (isWoundCurio(offer)) result.skippedWound++
+			else result.favoritedImperfect.push(gear)
 		}
 	}
-
-	let relics = 0
-	for (const [archetype, counts] of Object.entries(relicCounts)) {
-		for (const [stat, count] of Object.entries(counts) as [CurioStat, number][]) {
-			const current = relicCount(result, archetype, stat)
-			if (count > current) {
-				relics += count - current
-				result = {
-					...result,
-					relics: { ...result.relics, [archetype]: { ...result.relics[archetype], [stat]: count } },
-				}
-			}
-		}
-	}
-
-	return { collection: result, weapons, relics, scanned: data.items.length, unknownCharacters }
+	return result
 }

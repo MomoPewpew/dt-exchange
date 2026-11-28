@@ -5,7 +5,7 @@ local _io = Mods.lua.io
 local _os = Mods.lua.os
 
 local FILE_NAME = "dt_exchange_gear.json"
-local EXPORT_VERSION = 1
+local EXPORT_VERSION = 2
 
 -- Weapons and curios; skip cosmetics, portraits, emotes and so on.
 local EXPORTED_SLOTS = {
@@ -46,13 +46,29 @@ local function write_file(path, contents)
 	return true
 end
 
--- Keep only the fields the extension needs, in the backend's own shape.
+-- Favourites live in each character's local save data (favorite_items[gear_id] = true), not on
+-- the item itself.
+local function is_favorite(character_id, gear_id)
+	if not character_id or not Managers.save then
+		return false
+	end
+	local ok, favorite = pcall(function()
+		local character_data = Managers.save:character_data(character_id)
+		local favorites = character_data and character_data.favorite_items
+		return favorites and favorites[gear_id]
+	end)
+	return ok and favorite == true
+end
+
+-- The backend's own gear shape, plus whether the item is favourited.
 local function export_entry(gear_id, gear)
+	local uuid = gear.uuid or gear_id
 	return {
-		uuid = gear.uuid or gear_id,
+		uuid = uuid,
 		characterId = gear.characterId,
 		slots = gear.slots,
 		masterDataInstance = gear.masterDataInstance,
+		favorite = is_favorite(gear.characterId, gear_id),
 	}
 end
 
@@ -72,6 +88,12 @@ mod.export_gear = function()
 				items[#items + 1] = export_entry(gear_id, gear)
 			end
 		end
+		local favorites = 0
+		for _, item in ipairs(items) do
+			if item.favorite then
+				favorites = favorites + 1
+			end
+		end
 
 		local ok_encode, json = pcall(cjson.encode, {
 			source = "dt_exchange_export",
@@ -87,7 +109,7 @@ mod.export_gear = function()
 		local path = output_path()
 		local ok_write, err = write_file(path, json)
 		if ok_write then
-			mod:echo(string.format("Armoury Exchange Export: wrote %d items to %s", #items, path))
+			mod:echo(string.format("Armoury Exchange Export: wrote %d items (%d favourited) to %s", #items, favorites, path))
 		else
 			mod:echo("Armoury Exchange Export: could not write " .. path .. " (" .. tostring(err) .. ")")
 		end

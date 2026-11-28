@@ -1,71 +1,84 @@
-import localisation from "../../../localisation"
 import type { Personal } from "../../../types"
 import { useCollection } from "../../../hooks/useCollection"
 import {
-	addOwned,
+	addManual,
 	getPerfectItem,
-	isOwned,
-	relicCount,
-	removeOwned,
-	RELIC_TARGET,
+	ownedCount,
+	removeAddition,
+	setTarget,
+	targetFor,
 } from "../../../collection"
-import { getWeaponFamily } from "../../../weaponCatalog"
 import "./CollectionStatus.css"
 
 type Props = {
 	offer: Personal
-	archetype: string
+	characterId: string
 }
 
-const statName = (name: string) => localisation[name].display_name
-
-/** Collection badge and one-click "I own this" control, shown only on perfect items. */
-export function CollectionStatus({ offer, archetype }: Props) {
+/** Owned/wanted count for perfect items, with "I own this" and a per-item "want" setting. */
+export function CollectionStatus({ offer, characterId }: Props) {
 	const [collection, update] = useCollection()
-	const item = getPerfectItem(offer, statName)
+	const item = getPerfectItem(offer)
 	if (!item) return null
 
-	const owned = isOwned(collection, archetype, item)
-	const familyStatIds =
-		item.kind === "weapon" ? (getWeaponFamily(item.familyId)?.stats.map(({ id }) => id) ?? []) : []
-	const count = item.kind === "relic" ? relicCount(collection, archetype, item.stat) : 0
-	const progress =
-		item.kind === "relic" ? ` · ${Math.min(count, RELIC_TARGET)}/${RELIC_TARGET} owned` : ""
+	const owned = ownedCount(collection, characterId, item)
+	const wanted = targetFor(collection, item)
+	const enough = owned >= wanted
+	const markedByHand = collection.additions.some(
+		({ item: gear, source }) => source === "manual" && gear.uuid === offer.offerId,
+	)
+	const wantTitle =
+		item.kind === "relic"
+			? `Max-roll ${item.label} relics wanted per character`
+			: `Copies of this weapon with this dump stat wanted per character`
 
 	return (
-		<div className={`row collection-status ${owned ? "collection-owned" : "collection-new"}`}>
+		<div className={`row collection-status ${enough ? "collection-owned" : "collection-new"}`}>
 			<span>
-				{owned ? "✓ In collection" : "★ New perfect"} · {item.label}
-				{progress}
+				{enough ? "✓ Have enough" : "★ Wanted"} · {item.label} · {owned}/{wanted} owned
 			</span>
 			<span className="collection-actions">
-				{item.kind === "relic" && count > 0 ? (
+				<span className="collection-want" title={wantTitle}>
+					Want
 					<button
 						type="button"
 						className="collection-button"
-						title="Remove one from your collection"
-						onClick={() => update((current) => removeOwned(current, archetype, item))}
-					>
-						−1
-					</button>
-				) : null}
-				{item.kind === "weapon" && owned ? (
-					<button
-						type="button"
-						className="collection-button"
+						aria-label="Want one fewer"
+						disabled={wanted === 0}
 						onClick={() =>
-							update((current) => removeOwned(current, archetype, item, familyStatIds))
+							update((current) => setTarget(current, item, targetFor(current, item) - 1))
 						}
 					>
-						I don't own this
+						−
 					</button>
-				) : (
+					{wanted}
 					<button
 						type="button"
 						className="collection-button"
-						onClick={() => update((current) => addOwned(current, archetype, item))}
+						aria-label="Want one more"
+						onClick={() =>
+							update((current) => setTarget(current, item, targetFor(current, item) + 1))
+						}
 					>
-						{item.kind === "relic" ? "I own one more" : "I own this"}
+						+
+					</button>
+				</span>
+				{markedByHand ? (
+					<button
+						type="button"
+						className="collection-button"
+						onClick={() => update((current) => removeAddition(current, offer.offerId))}
+					>
+						Undo "I own this"
+					</button>
+				) : offer.state === "completed" ? null : (
+					<button
+						type="button"
+						className="collection-button"
+						title="Count this item as owned by this character until your next in-game export"
+						onClick={() => update((current) => addManual(current, characterId, offer))}
+					>
+						I own this
 					</button>
 				)}
 			</span>

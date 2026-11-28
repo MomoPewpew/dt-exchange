@@ -1,103 +1,288 @@
-import { type FormEvent, useEffect, useState } from "react"
-import { importGameGear, isGameGearExport, parseCollection } from "../collection"
+import { type ChangeEvent, useState } from "react"
+import {
+	type Collection,
+	importExport,
+	isGameGearExport,
+	ownedIndex,
+	parseCollection,
+	RELIC_STATS,
+	setWeaponTarget,
+} from "../collection"
+import { CURIO_STAT_LABELS } from "../curioStats"
 import { useAccount } from "../hooks/useAccount"
-import localisation from "../localisation"
 import { useCollection } from "../hooks/useCollection"
+import { getWeaponStatLabel, WEAPON_FAMILY_LABELS } from "../weaponCatalog"
 import { Text } from "./Text"
+import { FavoriteReport } from "./FavoriteReport"
 import { SaveButton } from "./RuleBasedFilters/components/Buttons/SaveButton"
-import { CancelButton } from "./RuleBasedFilters/components/Buttons/CancelButton"
+import "./CollectionEditor.css"
 
-const toJson = (value: unknown) => JSON.stringify(value, null, 4)
-
-/** Import/export box for the perfect-item collection (paste JSON, or copy it out as a backup). */
+/** Import the in-game export, see what each character owns, and set how many of each item to want. */
 export function CollectionEditor() {
 	const [collection, update] = useCollection()
-	const [text, setText] = useState(() => toJson(collection))
-	const [dirty, setDirty] = useState(false)
+	const [text, setText] = useState("")
 	const [error, setError] = useState("")
 	const [notice, setNotice] = useState("")
-	const account = useAccount()
 
-	useEffect(() => {
-		if (!dirty) setText(toJson(collection))
-	}, [collection, dirty])
-
-	function reset() {
-		setText(toJson(collection))
-		setDirty(false)
+	function load(json: string) {
 		setError("")
-	}
-
-	function save(event: FormEvent<HTMLFormElement>) {
-		event.preventDefault()
+		setNotice("")
 		try {
-			const data = JSON.parse(text)
+			const data = JSON.parse(json)
 			if (isGameGearExport(data)) {
-				// An export from the in-game mod: merge the real inventory into the collection.
-				const archetypes = Object.fromEntries(
-					(account?.characters ?? []).map((character) => [character.id, character.archetype]),
-				)
-				let summary = ""
+				let message = ""
 				update((current) => {
-					const result = importGameGear(
-						current,
-						data,
-						archetypes,
-						(name) => localisation[name].display_name,
-					)
-					summary =
-						`Imported from game: scanned ${result.scanned} items, added ${result.weapons} perfect weapon(s) ` +
-						`and ${result.relics} max-roll relic(s).` +
-						(result.unknownCharacters
-							? ` ${result.unknownCharacters} item(s) belonged to characters this account page doesn't list and were skipped.`
-							: "")
+					const result = importExport(current, data)
+					message =
+						`Imported ${result.scanned} items from the game.` +
+						(result.replaced
+							? ` ${result.replaced} earlier addition(s) are now covered by it.`
+							: "") +
+						(result.kept ? ` Kept ${result.kept} newer addition(s).` : "")
 					return result.collection
 				})
-				setDirty(false)
-				setError("")
-				setNotice(summary)
-				return
+				setNotice(message)
+			} else {
+				const restored = parseCollection(json)
+				update((current) => ({
+					...restored,
+					recordedOffers: [...new Set([...current.recordedOffers, ...restored.recordedOffers])],
+				}))
+				setNotice("Backup restored.")
 			}
-			const imported = parseCollection(text)
-			// Keep the record of already-counted purchases so they aren't counted again.
-			update((current) => ({
-				...imported,
-				recordedOffers: [
-					...new Set([...(current.recordedOffers ?? []), ...(imported.recordedOffers ?? [])]),
-				],
-			}))
-			setDirty(false)
-			setError("")
-			setNotice("Collection saved.")
+			setText("")
 		} catch (e) {
 			setError(e instanceof Error ? e.message : String(e))
 		}
 	}
 
+	async function loadFile(event: ChangeEvent<HTMLInputElement>) {
+		const file = event.target.files?.[0]
+		event.target.value = ""
+		if (file) load(await file.text())
+	}
+
+	function downloadBackup() {
+		const blob = new Blob([JSON.stringify(collection)], { type: "application/json" })
+		const link = document.createElement("a")
+		link.href = URL.createObjectURL(blob)
+		link.download = "armoury-exchange-collection.json"
+		link.click()
+		URL.revokeObjectURL(link.href)
+	}
+
 	return (
-		<form onSubmit={save}>
-			<Text>
-				Your perfect-item collection per class. Paste a collection here to replace it, or paste the
-				in-game export (dt_exchange_gear.json) to merge your real inventory in. Copy it out as a
-				backup.
-			</Text>
-			<textarea
-				className={"filter-rules-json-editor"}
-				rows={15}
-				value={text}
+		<div className="collection-editor">
+			<section>
+				<Text>
+					In game, type <code>/dtx_export</code>, then load{" "}
+					<code>AppData/Roaming/Fatshark/Darktide/dt_exchange_gear.json</code> here. It replaces
+					what the extension knows you own; shop purchases since the export are kept.
+				</Text>
+				<ExportStatus collection={collection} />
+				<div className="collection-editor-row">
+					<label className="collection-button collection-file">
+						Load export or backup file…
+						<input type="file" accept=".json,application/json" onChange={loadFile} />
+					</label>
+					<button type="button" className="collection-button" onClick={downloadBackup}>
+						Download backup
+					</button>
+				</div>
+				<form
+					onSubmit={(event) => {
+						event.preventDefault()
+						load(text)
+					}}
+				>
+					<textarea
+						className="filter-rules-json-editor"
+						rows={4}
+						placeholder="…or paste the export (or a backup) here"
+						value={text}
+						onChange={(event) => setText(event.target.value)}
+					/>
+					<div className="filter-rules-section-footer">
+						<SaveButton disabled={!text.trim()}>Import</SaveButton>
+					</div>
+				</form>
+				{error ? <Text>Couldn't import: {error}</Text> : null}
+				{notice && !error ? <Text>{notice}</Text> : null}
+			</section>
+
+			<CharacterSummary collection={collection} />
+			<FavoriteReport collection={collection} />
+			<TargetSettings collection={collection} update={update} />
+		</div>
+	)
+}
+
+function ExportStatus({ collection }: { collection: Collection }) {
+	const purchases = collection.additions.filter(({ source }) => source === "purchase").length
+	const manual = collection.additions.length - purchases
+	const exported = collection.export
+	return (
+		<Text>
+			{exported
+				? `Export: ${exported.items.length} items` +
+					(exported.exportedAt
+						? `, from ${new Date(exported.exportedAt * 1000).toLocaleString()}`
+						: "")
+				: "No export loaded yet."}
+			{` Since then: ${purchases} bought, ${manual} marked by hand.`}
+		</Text>
+	)
+}
+
+function CharacterSummary({ collection }: { collection: Collection }) {
+	const account = useAccount()
+	const index = ownedIndex(collection)
+	if (!account?.characters.length) return null
+	return (
+		<section>
+			<table className="collection-table">
+				<thead>
+					<tr>
+						<th>Character</th>
+						<th>Perfect weapon combos</th>
+						{RELIC_STATS.map((stat) => (
+							<th key={stat}>{CURIO_STAT_LABELS[stat]} relics</th>
+						))}
+					</tr>
+				</thead>
+				<tbody>
+					{account.characters.map((character) => {
+						const counts = index.get(character.id) ?? new Map<string, number>()
+						const weapons = [...counts.keys()].filter((key) => !key.startsWith("relic:")).length
+						return (
+							<tr key={character.id}>
+								<td>{character.name}</td>
+								<td>{weapons}</td>
+								{RELIC_STATS.map((stat) => (
+									<td key={stat}>
+										{counts.get(`relic:${stat}`) ?? 0}/{collection.targets.relics[stat]}
+									</td>
+								))}
+							</tr>
+						)
+					})}
+				</tbody>
+			</table>
+		</section>
+	)
+}
+
+function NumberInput({
+	value,
+	onChange,
+	label,
+}: {
+	value: number
+	onChange: (value: number) => void
+	label: string
+}) {
+	return (
+		<label className="collection-number">
+			<Text>{label}</Text>
+			<input
+				type="number"
+				min={0}
+				value={value}
 				onChange={(event) => {
-					setText(event.target.value)
-					setDirty(true)
-					setError("")
-					setNotice("")
+					const next = parseInt(event.target.value, 10)
+					if (Number.isFinite(next) && next >= 0) onChange(next)
 				}}
 			/>
-			{error ? <Text>Invalid collection: {error}</Text> : null}
-			{notice && !error ? <Text>{notice}</Text> : null}
-			<div className={"filter-rules-section-footer"}>
-				<CancelButton disabled={!dirty} onClick={reset} />
-				<SaveButton disabled={!dirty}>Save collection</SaveButton>
+		</label>
+	)
+}
+
+function TargetSettings({
+	collection,
+	update,
+}: {
+	collection: Collection
+	update: (fn: (current: Collection) => Collection) => void
+}) {
+	const { targets } = collection
+	const overrides = Object.entries(targets.weapons).sort(([a], [b]) => a.localeCompare(b))
+	return (
+		<section>
+			<Text>
+				How many to want per character. Items you have fewer of show as "★ Wanted" and trigger
+				notifications. Set a specific weapon + dump stat with the Want buttons on a shop item.
+			</Text>
+			<div className="collection-editor-row">
+				<NumberInput
+					label="Each weapon + dump stat"
+					value={targets.weapon}
+					onChange={(weapon) =>
+						update((current) => ({ ...current, targets: { ...current.targets, weapon } }))
+					}
+				/>
+				{RELIC_STATS.map((stat) => (
+					<NumberInput
+						key={stat}
+						label={`${CURIO_STAT_LABELS[stat]} relics`}
+						value={targets.relics[stat]}
+						onChange={(count) =>
+							update((current) => ({
+								...current,
+								targets: {
+									...current.targets,
+									relics: { ...current.targets.relics, [stat]: count },
+								},
+							}))
+						}
+					/>
+				))}
 			</div>
-		</form>
+			{overrides.length ? (
+				<table className="collection-table">
+					<thead>
+						<tr>
+							<th>Weapon</th>
+							<th>Dump stat</th>
+							<th>Want</th>
+							<th />
+						</tr>
+					</thead>
+					<tbody>
+						{overrides.map(([key, count]) => {
+							const [familyId = key, statId = ""] = key.split(":")
+							return (
+								<tr key={key}>
+									<td>{WEAPON_FAMILY_LABELS[familyId] ?? familyId}</td>
+									<td>{getWeaponStatLabel(familyId, statId) ?? statId}</td>
+									<td>
+										<input
+											type="number"
+											min={0}
+											value={count}
+											onChange={(event) => {
+												const next = parseInt(event.target.value, 10)
+												if (Number.isFinite(next) && next >= 0)
+													update((current) => setWeaponTarget(current, familyId, statId, next))
+											}}
+										/>
+									</td>
+									<td>
+										<button
+											type="button"
+											className="collection-button"
+											onClick={() =>
+												update((current) => setWeaponTarget(current, familyId, statId, undefined))
+											}
+										>
+											Use default
+										</button>
+									</td>
+								</tr>
+							)
+						})}
+					</tbody>
+				</table>
+			) : null}
+		</section>
 	)
 }
