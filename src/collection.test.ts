@@ -2,17 +2,23 @@ import { describe, expect, test } from "vitest"
 import type { Personal } from "./types"
 import {
 	addManual,
+	betterOwnedCount,
+	DEFAULT_DUMP_RANKING,
+	dumpRank,
+	dumpRankingOf,
 	favoriteMismatches,
 	emptyCollection,
 	gearToOffer,
 	getPerfectItem,
 	importExport,
+	isCoveredByBetter,
 	isOwned,
 	offerToGear,
 	ownedCount,
 	parseCollection,
 	recordPurchase,
 	removeAddition,
+	setDumpRanking,
 	setTarget,
 	type Collection,
 	type GameGear,
@@ -91,6 +97,89 @@ function withExport(items: GameGear[], exportedAt?: number): Collection {
 		items,
 	}).collection
 }
+
+describe("better dumps", () => {
+	const finesseKnife = (offerId: string) => weapon([80, 80, 60, 80, 80], offerId)
+	const penetrationKnife = (offerId: string) => weapon([60, 80, 80, 80, 80], offerId)
+	const knifeFinesse: PerfectItem = { ...knifeMobility, statId: "finesse", label: "Finesse dump" }
+	const knifePenetration: PerfectItem = {
+		...knifeMobility,
+		statId: "penetration",
+		label: "Penetration dump",
+	}
+
+	test("ranks listed stats in order, merged slots by their best part, the rest last", () => {
+		const ranking = ["mobility", "stability"]
+		expect(dumpRank(ranking, "mobility")).toBe(0)
+		expect(dumpRank(ranking, "stability")).toBe(1)
+		expect(dumpRank(ranking, "finesse")).toBe(2)
+		expect(dumpRank(ranking, "damage")).toBe(2)
+		expect(dumpRank(ranking, "collateral__stability")).toBe(1)
+	})
+
+	test("a mobility dump covers the same family with any other dump", () => {
+		const collection = withExport([offerToGear(perfectKnife("a"), "c1")])
+		expect(isOwned(collection, "c1", knifeFinesse, statName)).toBe(false)
+		expect(betterOwnedCount(collection, "c1", knifeFinesse, statName)).toBe(1)
+		expect(isCoveredByBetter(collection, "c1", knifeFinesse, statName)).toBe(true)
+		expect(isCoveredByBetter(collection, "c2", knifeFinesse, statName)).toBe(false)
+		// Nothing ranks above mobility.
+		expect(betterOwnedCount(collection, "c1", knifeMobility, statName)).toBe(0)
+	})
+
+	test("unranked dumps don't cover each other, and worse dumps never cover better ones", () => {
+		const collection = withExport([offerToGear(finesseKnife("a"), "c1")])
+		expect(isCoveredByBetter(collection, "c1", knifePenetration, statName)).toBe(false)
+		expect(isCoveredByBetter(collection, "c1", knifeMobility, statName)).toBe(false)
+		expect(isCoveredByBetter(collection, "c1", knifeFinesse, statName)).toBe(true)
+	})
+
+	test("follows a custom ranking and the wanted count", () => {
+		let collection = withExport([
+			offerToGear(finesseKnife("a"), "c1"),
+			offerToGear(penetrationKnife("b"), "c1"),
+		])
+		collection = setDumpRanking(collection, ["mobility", "finesse"])
+		expect(betterOwnedCount(collection, "c1", knifePenetration, statName)).toBe(1)
+		collection = setTarget(collection, knifePenetration, 3)
+		// One penetration plus one finesse is two of the three wanted.
+		expect(isCoveredByBetter(collection, "c1", knifePenetration, statName)).toBe(false)
+		collection = addManual(collection, "c1", perfectKnife("c"))
+		expect(isCoveredByBetter(collection, "c1", knifePenetration, statName)).toBe(true)
+	})
+
+	test("relics are never covered by other relics", () => {
+		const collection = withExport([offerToGear(relic("trait_inate_gadget_toughness", 0.17), "c1")])
+		expect(betterOwnedCount(collection, "c1", health, statName)).toBe(0)
+	})
+
+	test("only a custom ranking is stored, so the default can keep growing", () => {
+		expect(dumpRankingOf(emptyCollection())).toEqual(DEFAULT_DUMP_RANKING)
+		expect(DEFAULT_DUMP_RANKING.slice(0, 3)).toEqual(["mobility", "stability", "quell-speed"])
+		const custom = setDumpRanking(emptyCollection(), ["stability", "mobility", "stability"])
+		expect(parseCollection(JSON.stringify(custom)).targets.dumpRanking).toEqual([
+			"stability",
+			"mobility",
+		])
+		expect(setDumpRanking(custom, [...DEFAULT_DUMP_RANKING]).targets.dumpRanking).toBeUndefined()
+		// A saved copy of an older default follows the current one.
+		const old = '{"version":2,"targets":{"dumpRanking":["mobility","stability"]}}'
+		expect(parseCollection(old).targets.dumpRanking).toBeUndefined()
+	})
+
+	test("quell speed covers other force staff dumps", () => {
+		const staff = "content/items/weapons/player/ranged/forcestaff_p1_m1"
+		const names = ["Warp Resistance", "Quell Speed", "Charge Rate", "Blast Radius", "Damage"]
+		const make = (values: number[], offerId: string) => {
+			const offer = weapon(values, offerId, staff)
+			offer.description.overrides.base_stats!.forEach((stat, i) => (stat.name = names[i]!))
+			return offer
+		}
+		const collection = withExport([offerToGear(make([80, 60, 80, 80, 80], "q"), "c1")])
+		const chargeDump = getPerfectItem(make([80, 80, 60, 80, 80], "c"), statName)!
+		expect(isCoveredByBetter(collection, "c1", chargeDump, statName)).toBe(true)
+	})
+})
 
 describe("ownership", () => {
 	test("is counted per character from the export", () => {

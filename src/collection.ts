@@ -40,6 +40,21 @@ export type RelicStat = Exclude<CurioStat, "wound">
 export const RELIC_STATS: RelicStat[] = ["toughness", "health", "stamina"]
 export const DEFAULT_WEAPON_TARGET = 1
 export const DEFAULT_RELIC_TARGET = 3
+/**
+ * Weapon stat slot ids, best dump first. Stats not listed rank below all listed ones. Grows as we
+ * learn which dump is best for each weapon; collections that keep the default pick up changes.
+ */
+export const DEFAULT_DUMP_RANKING = [
+	"mobility",
+	"stability",
+	"quell-speed",
+	"cleave-efficiency",
+	"defences",
+	"melee-damage",
+	"thermal-resistance",
+]
+/** Defaults from earlier versions, stored before the default stopped being saved. */
+const PREVIOUS_DEFAULT_RANKINGS = [["mobility", "stability"]]
 
 /** How many copies of each perfect item the player wants per character. */
 export interface Targets {
@@ -49,6 +64,12 @@ export interface Targets {
 	relics: Record<RelicStat, number>
 	/** Per-combination overrides, keyed by `weaponKey()`. */
 	weapons: Record<string, number>
+	/**
+	 * Stat slot ids from best to worst to dump. A perfect weapon with a better-ranked dump stat
+	 * counts towards (covers) the same family with a worse-ranked one. Absent means
+	 * `DEFAULT_DUMP_RANKING`.
+	 */
+	dumpRanking?: string[]
 }
 
 /**
@@ -224,6 +245,59 @@ export function ownedCount(
 	return ownedIndex(collection, getStatName).get(characterId)?.get(itemKey(item)) ?? 0
 }
 
+/**
+ * Where a dump stat sits in the ranking (lower is better); unranked stats share the last place.
+ * Merged slot ids such as `cleave-damage__defences` take their best-ranked part.
+ */
+export function dumpRank(ranking: string[], statId: string): number {
+	const ranks = statId
+		.split("__")
+		.map((part) => ranking.indexOf(part))
+		.filter((rank) => rank >= 0)
+	return ranks.length ? Math.min(...ranks) : ranking.length
+}
+
+/**
+ * Copies of the same weapon family with a better-ranked dump stat. They make this one redundant:
+ * family members convert freely, and a better dump is what you'd pick anyway. Always 0 for relics.
+ */
+export function betterOwnedCount(
+	collection: Collection,
+	characterId: string,
+	item: PerfectItem,
+	getStatName?: (statName: string) => string,
+): number {
+	if (item.kind !== "weapon") return 0
+	const counts = ownedIndex(collection, getStatName).get(characterId)
+	if (!counts) return 0
+	const ranking = dumpRankingOf(collection)
+	const rank = dumpRank(ranking, item.statId)
+	const prefix = `${item.familyId}:`
+	let total = 0
+	for (const [key, copies] of counts) {
+		if (key.startsWith(prefix) && dumpRank(ranking, key.slice(prefix.length)) < rank)
+			total += copies
+	}
+	return total
+}
+
+/**
+ * Whether the character has enough of this item, counting better-dump copies of the same family
+ * towards it.
+ */
+export function isCoveredByBetter(
+	collection: Collection,
+	characterId: string,
+	item: PerfectItem,
+	getStatName?: (statName: string) => string,
+): boolean {
+	return (
+		ownedCount(collection, characterId, item, getStatName) +
+			betterOwnedCount(collection, characterId, item, getStatName) >=
+		targetFor(collection, item)
+	)
+}
+
 /** Whether the character already has as many copies as the player wants. */
 export function isOwned(
 	collection: Collection,
@@ -378,8 +452,34 @@ export function parseCollection(json: string): Collection {
 				stamina: count(targets.relics?.stamina, defaults.relics.stamina),
 			},
 			weapons,
+			...customRanking(
+				Array.isArray(targets.dumpRanking)
+					? targets.dumpRanking.filter((id: unknown) => typeof id === "string" && id)
+					: undefined,
+			),
 		},
 	}
+}
+
+const sameList = (a: string[], b: string[]) =>
+	a.length === b.length && a.every((value, i) => value === b[i])
+
+/** `{ dumpRanking }` when it differs from the default, otherwise nothing. */
+function customRanking(ranking: string[] | undefined): Pick<Targets, "dumpRanking"> {
+	if (!ranking) return {}
+	const unique = [...new Set(ranking)]
+	if ([DEFAULT_DUMP_RANKING, ...PREVIOUS_DEFAULT_RANKINGS].some((d) => sameList(unique, d)))
+		return {}
+	return { dumpRanking: unique }
+}
+
+export function dumpRankingOf(collection: Collection): string[] {
+	return collection.targets.dumpRanking ?? DEFAULT_DUMP_RANKING
+}
+
+export function setDumpRanking(collection: Collection, dumpRanking: string[]): Collection {
+	const { dumpRanking: _old, ...targets } = collection.targets
+	return { ...collection, targets: { ...targets, ...customRanking(dumpRanking) } }
 }
 
 export interface FavoriteMismatches {

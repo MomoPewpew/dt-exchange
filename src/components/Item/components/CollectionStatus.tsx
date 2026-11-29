@@ -2,6 +2,7 @@ import type { Personal } from "../../../types"
 import { useCollection } from "../../../hooks/useCollection"
 import {
 	addManual,
+	betterOwnedCount,
 	getPerfectItem,
 	ownedCount,
 	removeAddition,
@@ -24,6 +25,8 @@ export function CollectionStatus({ offer, characterId }: Props) {
 	const owned = ownedCount(collection, characterId, item)
 	const wanted = targetFor(collection, item)
 	const enough = owned >= wanted
+	const better = betterOwnedCount(collection, characterId, item)
+	const covered = !enough && owned + better >= wanted
 	const markedByHand = collection.additions.some(
 		({ item: gear, source }) => source === "manual" && gear.uuid === offer.offerId,
 	)
@@ -33,9 +36,13 @@ export function CollectionStatus({ offer, characterId }: Props) {
 			: `Copies of this weapon with this dump stat wanted per character`
 
 	return (
-		<div className={`row collection-status ${enough ? "collection-owned" : "collection-new"}`}>
+		<div
+			className={`row collection-status ${enough || covered ? "collection-owned" : "collection-new"}`}
+		>
 			<span>
-				{enough ? "✓ Have enough" : "★ Wanted"} · {item.label} · {owned}/{wanted} owned
+				{enough ? "✓ Have enough" : covered ? "✓ Covered by a better dump" : "★ Wanted"} ·{" "}
+				{item.label} · {owned}/{wanted} owned
+				{better ? ` (+${better} with a better dump)` : ""}
 			</span>
 			<span className="collection-actions">
 				<span className="collection-want" title={wantTitle}>

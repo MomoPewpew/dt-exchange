@@ -1,17 +1,25 @@
 import { type ChangeEvent, useState } from "react"
 import {
 	type Collection,
+	DEFAULT_DUMP_RANKING,
+	dumpRankingOf,
 	importExport,
 	isGameGearExport,
 	ownedIndex,
 	parseCollection,
 	RELIC_STATS,
+	setDumpRanking,
 	setWeaponTarget,
 } from "../collection"
 import { CURIO_STAT_LABELS } from "../curioStats"
 import { useAccount } from "../hooks/useAccount"
 import { useCollection } from "../hooks/useCollection"
-import { getWeaponStatLabel, WEAPON_FAMILY_LABELS } from "../weaponCatalog"
+import {
+	getStatSlotLabel,
+	getWeaponStatLabel,
+	WEAPON_FAMILY_LABELS,
+	WEAPON_STAT_SLOTS,
+} from "../weaponCatalog"
 import { Text } from "./Text"
 import { FavoriteReport } from "./FavoriteReport"
 import { SaveButton } from "./RuleBasedFilters/components/Buttons/SaveButton"
@@ -113,6 +121,7 @@ export function CollectionEditor() {
 			<CharacterSummary collection={collection} />
 			<FavoriteReport collection={collection} />
 			<TargetSettings collection={collection} update={update} />
+			<DumpRanking collection={collection} update={update} />
 		</div>
 	)
 }
@@ -283,6 +292,90 @@ function TargetSettings({
 					</tbody>
 				</table>
 			) : null}
+		</section>
+	)
+}
+
+type Update = (fn: (current: Collection) => Collection) => void
+
+/** Order of dump stats from best to worst, used by "Hide owned or covered by a better dump". */
+function DumpRanking({ collection, update }: { collection: Collection; update: Update }) {
+	const ranking = dumpRankingOf(collection)
+	const custom = !!collection.targets.dumpRanking
+	const unranked = WEAPON_STAT_SLOTS.filter(({ id }) => !ranking.includes(id))
+	const set = (next: string[]) => update((current) => setDumpRanking(current, next))
+	const move = (index: number, by: number) => {
+		const next = [...ranking]
+		const [id] = next.splice(index, 1)
+		if (id !== undefined) next.splice(index + by, 0, id)
+		set(next)
+	}
+	return (
+		<section>
+			<Text>
+				Dump stats from best to worst. With "Hide owned or covered by a better dump", a perfect
+				weapon whose dump ranks higher counts for the same family with a lower-ranked dump. Stats
+				not listed rank below all listed ones, and equal to each other.
+			</Text>
+			<ol className="dump-ranking">
+				{ranking.map((id, index) => (
+					<li key={id}>
+						<Text>{getStatSlotLabel(id)}</Text>
+						<button
+							type="button"
+							className="collection-button"
+							aria-label={`Move ${getStatSlotLabel(id)} up`}
+							disabled={index === 0}
+							onClick={() => move(index, -1)}
+						>
+							↑
+						</button>
+						<button
+							type="button"
+							className="collection-button"
+							aria-label={`Move ${getStatSlotLabel(id)} down`}
+							disabled={index === ranking.length - 1}
+							onClick={() => move(index, 1)}
+						>
+							↓
+						</button>
+						<button
+							type="button"
+							className="collection-button"
+							aria-label={`Remove ${getStatSlotLabel(id)}`}
+							onClick={() => set(ranking.filter((other) => other !== id))}
+						>
+							✕
+						</button>
+					</li>
+				))}
+			</ol>
+			<div className="collection-editor-row">
+				<select
+					className="hide-owned-select"
+					value=""
+					onChange={(event) => event.target.value && set([...ranking, event.target.value])}
+				>
+					<option value="">Add a stat…</option>
+					{unranked.map(({ id, label }) => (
+						<option key={id} value={id}>
+							{label}
+						</option>
+					))}
+				</select>
+				{custom ? (
+					<button
+						type="button"
+						className="collection-button"
+						title="Follow the built-in ranking, which is updated as the best dumps become known"
+						onClick={() => set([...DEFAULT_DUMP_RANKING])}
+					>
+						Reset to default
+					</button>
+				) : (
+					<Text>Using the default ranking.</Text>
+				)}
+			</div>
 		</section>
 	)
 }

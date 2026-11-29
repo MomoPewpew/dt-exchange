@@ -13,6 +13,7 @@ import { useEffect } from "react"
 import { filterFunc } from "../filter"
 import {
 	getPerfectItem,
+	isCoveredByBetter,
 	isOwned,
 	offerToGear,
 	recordPurchase,
@@ -113,7 +114,7 @@ export function Store({
 	enableRuleBasedFilterOption,
 	filterRules,
 	deemphasizeOption,
-	hideOwned = false,
+	hideOwned = "off",
 }: {
 	character: Character
 	storeType: StoreType
@@ -122,7 +123,7 @@ export function Store({
 	enableRuleBasedFilterOption: boolean
 	filterRules: FilterRule[]
 	deemphasizeOption: DeemphasizeOption
-	hideOwned?: boolean
+	hideOwned?: HideOwnedMode
 }) {
 	let store = useStore(character, storeType)
 	let items = useMasterList()
@@ -177,7 +178,11 @@ export function Store({
 			</Text>
 			{store.personal
 				.filter(filterOptions[filterOption](items))
-				.filter((offer) => !hideOwned || !isOfferOwned(offer, character.id, collection))
+				.filter(
+					(offer) =>
+						hideOwned === "off" ||
+						!isOfferOwned(offer, character.id, collection, hideOwned === "better"),
+				)
 				.sort((a, b) => compareStoreOffers(a, b, sortOption, matchesFirst))
 				.map((offer) => {
 					return (
@@ -196,13 +201,29 @@ export function Store({
 	)
 }
 
-/** Bought this rotation, or a perfect item that's already in the player's collection. */
+/** "exact": hide items you have enough of. "better": also count better-dump copies of the family. */
+export type HideOwnedMode = "off" | "exact" | "better"
+export const HIDE_OWNED_MODES: HideOwnedMode[] = ["off", "exact", "better"]
+export const HIDE_OWNED_LABELS: Record<HideOwnedMode, string> = {
+	off: "Show everything",
+	exact: "Hide owned",
+	better: "Hide owned or covered by a better dump",
+}
+
+/**
+ * Bought this rotation, or a perfect item that's already in the player's collection. With
+ * `countBetter`, better-dump copies of the same weapon family count too.
+ */
 export function isOfferOwned(
 	offer: Personal,
 	characterId: string,
 	collection: Collection,
+	countBetter = false,
 ): boolean {
 	if (offer.state === "completed") return true
 	const perfect = getPerfectItem(offer)
-	return !!perfect && isOwned(collection, characterId, perfect)
+	if (!perfect) return false
+	return countBetter
+		? isCoveredByBetter(collection, characterId, perfect)
+		: isOwned(collection, characterId, perfect)
 }

@@ -53,3 +53,17 @@
 .collection-editor code {
 	font-size: 0.9em;
 }
+
+.dump-ranking {
+	margin: 0;
+	padding-left: 1.5em;
+}
+
+.dump-ranking li {
+	padding: 0.15em 0;
+}
+
+.dump-ranking li > * {
+	margin-right: 0.4em;
+	vertical-align: middle;
+}

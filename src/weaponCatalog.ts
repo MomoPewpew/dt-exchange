@@ -89,3 +89,18 @@ export function matchesWeaponFamilyStats(
 		)
 	})
 }
+
+/** Every single (not merged) weapon stat slot id, with its display name, sorted by name. */
+export const WEAPON_STAT_SLOTS: { id: string; label: string }[] = [
+	...new Map(
+		WEAPON_FAMILIES.flatMap(({ stats }) => stats)
+			.filter(({ id }) => !id.includes("__"))
+			.map(({ id, names }) => [id, names[0] ?? id] as const),
+	),
+]
+	.map(([id, label]) => ({ id, label }))
+	.sort((a, b) => a.label.localeCompare(b.label))
+
+export function getStatSlotLabel(id: string) {
+	return WEAPON_STAT_SLOTS.find((slot) => slot.id === id)?.label ?? id
+}

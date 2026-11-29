@@ -2,7 +2,16 @@ import { type CSSProperties, useState } from "react"
 import { Button } from "./Button"
 import { archetype } from "../icons"
 import { Loading } from "./Loading"
-import { Store, SORT_OPTIONS, SORT_LABELS, FILTER_OPTIONS, FilterOption } from "./Store"
+import {
+	Store,
+	SORT_OPTIONS,
+	SORT_LABELS,
+	FILTER_OPTIONS,
+	FilterOption,
+	HIDE_OWNED_LABELS,
+	HIDE_OWNED_MODES,
+	type HideOwnedMode,
+} from "./Store"
 import { Text } from "./Text"
 import { Title } from "./Title"
 import { useAccount } from "../hooks/useAccount"
@@ -40,7 +49,11 @@ export function Layout() {
 
 	let [focusedInput, setFocusedInput] = useState<string>("")
 	let [showCollection, setShowCollection] = useState(false)
-	let [hideOwned, setHideOwned] = useLocalStorage("hide-owned", false)
+	// Older versions stored a plain on/off "hide-owned" flag.
+	let [hideOwned, setHideOwned] = useLocalStorage<HideOwnedMode>(
+		"hide-owned-mode",
+		localStorage.getItem("armoury-exchange-hide-owned") === "true" ? "exact" : "off",
+	)
 
 	if (!account) {
 		return (
@@ -208,14 +221,21 @@ export function Layout() {
 
 			<div className="sort-row">
 				<label htmlFor="hide-owned">
-					<Text>Hide owned (bought, or you have as many as you want): </Text>
+					<Text>Owned perfect items: </Text>
 				</label>
-				<input
-					type="checkbox"
+				<select
 					id="hide-owned"
-					checked={hideOwned}
-					onChange={(event) => setHideOwned(event.target.checked)}
-				/>
+					className="hide-owned-select"
+					value={hideOwned}
+					title="Owned means bought this rotation, or you have as many as you want. A better dump is a copy from the same weapon family whose dump stat ranks higher (see Collection & wanted counts)."
+					onChange={(event) => setHideOwned(event.target.value as HideOwnedMode)}
+				>
+					{HIDE_OWNED_MODES.map((mode) => (
+						<option key={mode} value={mode}>
+							{HIDE_OWNED_LABELS[mode]}
+						</option>
+					))}
+				</select>
 			</div>
 
 			<div className="sort-row">
