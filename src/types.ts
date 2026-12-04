@@ -285,7 +285,7 @@ export interface FilterRule {
 	perk?: string[] | string
 	dumpStat?: string[] | string
 	stat60?: string[] | string
-	/** Only match perfect items that are not in the player's collection yet (also drives notifications). */
+	/** Only match perfect items the player wants more of (fewer owned than wanted). */
 	unowned?: boolean
 	store?: StoreType[] | StoreType
 	minBlessingRarity?: number

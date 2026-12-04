@@ -1,6 +1,6 @@
 import { Loading } from "./Loading"
 import { Text } from "./Text"
-import type { Items, Personal, StoreType, FilterRule, Character } from "../types"
+import type { Personal, StoreType, FilterRule, Character } from "../types"
 import { useMasterList } from "../hooks/useMasterList"
 import { useStore } from "../hooks/useStore"
 import localisation from "../localisation"
@@ -11,14 +11,14 @@ import type { DeemphasizeOption } from "./Item/Item"
 import { calculateUnroundedItemPower } from "./Item/powerLevel"
 import { useEffect } from "react"
 import { filterFunc } from "../filter"
+import { getPerfectItem, offerToGear, recordPurchase } from "../collection"
 import {
-	getPerfectItem,
-	isCoveredByBetter,
-	isOwned,
-	offerToGear,
-	recordPurchase,
-	type Collection,
-} from "../collection"
+	FILTER_OPTIONS,
+	isOfferOwned,
+	isOfferVisible,
+	type FilterOption,
+	type HideOwnedMode,
+} from "../offerVisibility"
 import { useCollection } from "../hooks/useCollection"
 
 const sortOptions = {
@@ -86,25 +86,9 @@ export function compareStoreOffers(
 	)
 }
 
-let filterOptions = {
-	none: () => () => true,
-
-	ranged: (items: Items) => (item: Personal) => {
-		return items[item.description.id]?.item_type === "WEAPON_RANGED"
-	},
-
-	melee: (items: Items) => (item: Personal) => {
-		return items[item.description.id]?.item_type === "WEAPON_MELEE"
-	},
-
-	curio: (items: Items) => (item: Personal) => {
-		return items[item.description.id]?.item_type === "GADGET"
-	},
-}
-
-export type FilterOption = keyof typeof filterOptions
-export { filterFunc }
-export const FILTER_OPTIONS = Object.keys(filterOptions) as FilterOption[]
+export { filterFunc, FILTER_OPTIONS, isOfferOwned }
+export type { FilterOption, HideOwnedMode }
+export { HIDE_OWNED_LABELS, HIDE_OWNED_MODES } from "../offerVisibility"
 
 export function Store({
 	character,
@@ -177,11 +161,8 @@ export function Store({
 				<Countdown key={store.currentRotationEnd} until={parseInt(store.currentRotationEnd, 10)} />
 			</Text>
 			{store.personal
-				.filter(filterOptions[filterOption](items))
-				.filter(
-					(offer) =>
-						hideOwned === "off" ||
-						!isOfferOwned(offer, character.id, collection, hideOwned === "better"),
+				.filter((offer) =>
+					isOfferVisible(offer, character.id, items!, collection, { filterOption, hideOwned }),
 				)
 				.sort((a, b) => compareStoreOffers(a, b, sortOption, matchesFirst))
 				.map((offer) => {
@@ -199,31 +180,4 @@ export function Store({
 				})}
 		</>
 	)
-}
-
-/** "exact": hide items you have enough of. "better": also count better-dump copies of the family. */
-export type HideOwnedMode = "off" | "exact" | "better"
-export const HIDE_OWNED_MODES: HideOwnedMode[] = ["off", "exact", "better"]
-export const HIDE_OWNED_LABELS: Record<HideOwnedMode, string> = {
-	off: "Show everything",
-	exact: "Hide owned",
-	better: "Hide owned or covered by a better dump",
-}
-
-/**
- * Bought this rotation, or a perfect item that's already in the player's collection. With
- * `countBetter`, better-dump copies of the same weapon family count too.
- */
-export function isOfferOwned(
-	offer: Personal,
-	characterId: string,
-	collection: Collection,
-	countBetter = false,
-): boolean {
-	if (offer.state === "completed") return true
-	const perfect = getPerfectItem(offer)
-	if (!perfect) return false
-	return countBetter
-		? isCoveredByBetter(collection, characterId, perfect)
-		: isOwned(collection, characterId, perfect)
 }

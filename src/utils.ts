@@ -11,6 +11,10 @@ export class AtomaRequestError extends Error {
 	}
 }
 
+function isLiveData(url: string) {
+	return url.includes("/store/storefront/") || url.includes("/summary")
+}
+
 export function createFetcher(user: User) {
 	return async function fetchApi<T>(path: string): Promise<T> {
 		let url = path.startsWith("https") ? path : `https://bsp-td-prod.atoma.cloud${path}`
@@ -23,6 +27,8 @@ export function createFetcher(user: User) {
 			headers: {
 				authorization: `Bearer ${user.AccessToken}`,
 			},
+			// Shops and the character list change every rotation; never serve them from the HTTP cache.
+			...(isLiveData(url) ? { cache: "no-store" as const } : {}),
 		})
 
 		if (!res.ok) {

@@ -217,7 +217,7 @@ export function Layout() {
 				</div>
 			) : null}
 
-			<NotificationControls rules={rbfOption} />
+			<NotificationControls rules={rbfOption} rulesEnabled={enableRuleBasedFiltering} />
 
 			<div className="sort-row">
 				<label htmlFor="hide-owned">

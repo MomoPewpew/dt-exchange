@@ -1,12 +1,15 @@
 import type { FilterRule, User } from "./types"
 import type { Collection } from "./collection"
 import type { Purchase } from "./shopCheck"
+import type { ViewSettings } from "./offerVisibility"
 
 /** Data the dashboard page hands to the background worker through `browser.storage.local`. */
 export interface ExtensionState {
 	user?: User
 	rules?: FilterRule[]
 	collection?: Collection
+	/** The dashboard's saved view settings; notifications only cover offers it would show. */
+	view?: ViewSettings
 	notifiedOffers?: string[]
 	lastCheck?: LastCheck
 	/** Purchases the background found that the dashboard hasn't added to its collection yet. */

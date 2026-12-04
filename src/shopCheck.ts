@@ -2,6 +2,7 @@ import type { FilterRule, Items, MasterData, Store, StoreType, Summary } from ".
 import { filterFunc } from "./filter"
 import { getPerfectItem, offerToGear, type Collection, type GameGear } from "./collection"
 import localisation from "./localisation"
+import { DEFAULT_VIEW_SETTINGS, isOfferVisible, type ViewSettings } from "./offerVisibility"
 
 export type Fetcher = <T>(path: string) => Promise<T>
 
@@ -43,23 +44,21 @@ async function getItems(fetcher: Fetcher): Promise<Items> {
 	return cachedItems.items
 }
 
-/** Rules that ask to be told about perfect items missing from the collection. */
-export function notifyingRules(rules: FilterRule[]): FilterRule[] {
-	return rules.filter((rule) => rule.unowned)
-}
-
 /**
- * Check every character's shops for active offers that match a notifying rule. Offers in
- * `alreadyNotified` are skipped so each one is only reported once.
+ * Check every character's shops for active offers that the dashboard would show with the given
+ * view settings and that match any of the rules (as highlighted there). Offers in `alreadyNotified` are skipped so
+ * each one is only reported once.
  */
 export async function checkShops(
 	fetcher: Fetcher,
 	rules: FilterRule[],
 	collection: Collection,
 	alreadyNotified: ReadonlySet<string>,
+	view: ViewSettings = DEFAULT_VIEW_SETTINGS,
 	storeTypes: StoreType[] = NOTIFY_STORE_TYPES,
 ): Promise<ShopCheckResult> {
-	const targets = notifyingRules(rules)
+	// The dashboard only applies rules while rule-based filtering is on.
+	const targets = view.rulesEnabled === false ? [] : rules
 	const summary = await fetcher<Summary>("/web/:sub/summary")
 	const items = await getItems(fetcher)
 	const hits: ShopHit[] = []
@@ -77,14 +76,17 @@ export async function checkShops(
 				continue // e.g. a class without this shop; don't fail the whole check
 			}
 			const end = parseInt(store.currentRotationEnd, 10)
-			if (end && (!nextRotationEnd || end < nextRotationEnd)) nextRotationEnd = end
+			// A shop whose rotation has already ended is old data; its offers are gone.
+			const stale = !!end && end <= Date.now()
+			if (end && !stale && (!nextRotationEnd || end < nextRotationEnd)) nextRotationEnd = end
 			for (const offer of store.personal) {
 				if (offer.state === "completed") {
 					if (getPerfectItem(offer))
 						purchases.push({ offerId: offer.offerId, gear: offerToGear(offer, character.id) })
 					continue
 				}
-				if (!targets.length || alreadyNotified.has(offer.offerId)) continue
+				if (stale || !targets.length || alreadyNotified.has(offer.offerId)) continue
+				if (!isOfferVisible(offer, character.id, items, collection, view)) continue
 				filterFunc(character, storeType, offer, targets, items, collection)
 				if ((offer.description.overrides.filter_match ?? -1) < 0) continue
 				const perfect = getPerfectItem(offer)

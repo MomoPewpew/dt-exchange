@@ -12,11 +12,19 @@ function describe(check: LastCheck | undefined) {
 	if (!check) return "No shop check has run yet."
 	const when = new Date(check.time).toLocaleTimeString()
 	if (check.error) return `Last check ${when} failed: ${check.error}`
+	if (check.manual)
+		return `Last check ${when} (manual): ${check.hits ? `${check.hits} matching item(s) in the shops` : "nothing in the shops matches"}.`
 	return `Last check ${when}: ${check.hits ? `${check.hits} new item(s) notified` : "nothing new"}.`
 }
 
 /** Manual triggers for the background shop check, plus its last result. */
-export function NotificationControls({ rules }: { rules: FilterRule[] }) {
+export function NotificationControls({
+	rules,
+	rulesEnabled,
+}: {
+	rules: FilterRule[]
+	rulesEnabled: boolean
+}) {
 	const [lastCheck, setLastCheck] = useState<LastCheck>()
 	const [busy, setBusy] = useState(false)
 	const [testResult, setTestResult] = useState("")
@@ -53,15 +61,15 @@ export function NotificationControls({ rules }: { rules: FilterRule[] }) {
 		return () => browser.storage.onChanged.removeListener(onChanged)
 	}, [])
 
-	const hasNotifyingRule = rules.some((rule) => rule.unowned)
-
 	return (
 		<div className="notification-controls">
 			<Text>
 				Shop notifications: {describe(lastCheck)}
-				{hasNotifyingRule
-					? ""
-					: ' No rule has "Perfect and not in collection" set, so nothing will be notified.'}
+				{!rulesEnabled
+					? " Rule based filtering is off, so nothing will be notified."
+					: rules.length
+						? " You're notified about offers that match one of your rules and aren't hidden by the settings below, in every character's Armoury and Melk's shops."
+						: " You have no rules, so nothing will be notified."}
 			</Text>
 			{testResult ? <Text>{testResult}</Text> : null}
 			<div className="notification-buttons">

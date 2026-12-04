@@ -4,10 +4,41 @@ import { newerUser, type ExtensionState } from "./extensionStorage"
 import type { FilterRule } from "./types"
 import { emptyCollection, parseCollection, recordPurchase } from "./collection"
 import { SYNC_EVENT } from "./syncSignal"
+import {
+	DEFAULT_VIEW_SETTINGS,
+	FILTER_OPTIONS,
+	HIDE_OWNED_MODES,
+	type ViewSettings,
+} from "./offerVisibility"
 
 const RULES_KEY = "armoury-exchange-filter-rules"
 const COLLECTION_KEY = "armoury-exchange-collection"
 const SYNC_INTERVAL_MS = 15_000
+
+/** Read a `useLocalStorage` value (stored as JSON under the dashboard's prefix). */
+function readSetting(key: string): unknown {
+	try {
+		return JSON.parse(localStorage.getItem(`armoury-exchange-${key}`) ?? "null")
+	} catch {
+		return null
+	}
+}
+
+function viewSettings(): ViewSettings {
+	const filterOption = readSetting("filter-option")
+	let hideOwned = readSetting("hide-owned-mode")
+	// Older versions stored a plain on/off flag.
+	if (hideOwned == null) hideOwned = readSetting("hide-owned") === true ? "exact" : "off"
+	return {
+		filterOption: FILTER_OPTIONS.includes(filterOption as ViewSettings["filterOption"])
+			? (filterOption as ViewSettings["filterOption"])
+			: DEFAULT_VIEW_SETTINGS.filterOption,
+		hideOwned: HIDE_OWNED_MODES.includes(hideOwned as ViewSettings["hideOwned"])
+			? (hideOwned as ViewSettings["hideOwned"])
+			: DEFAULT_VIEW_SETTINGS.hideOwned,
+		rulesEnabled: readSetting("enable-rule-based-filter") === true,
+	}
+}
 
 let lastSent = ""
 
@@ -57,6 +88,7 @@ async function sync() {
 
 		const next: ExtensionState = {
 			rules,
+			view: viewSettings(),
 			...(user ? { user } : {}),
 			...(collection ? { collection } : {}),
 		}

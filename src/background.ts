@@ -113,23 +113,35 @@ async function runCheck(manual: boolean): Promise<LastCheck> {
 		const user = await freshUser(state.user)
 		const notified = new Set(state.notifiedOffers ?? [])
 		const stored = storedCollection(state)
-		const result = await checkShops(createFetcher(user), state.rules ?? [], stored, notified)
+		// A manual check reports everything that matches right now; scheduled ones only new offers.
+		const result = await checkShops(
+			createFetcher(user),
+			state.rules ?? [],
+			stored,
+			manual ? new Set() : notified,
+			state.view,
+		)
 
+		const fresh = manual ? "" : "new "
 		if (result.hits.length > 3) {
 			await notify(
 				"hits",
-				`${result.hits.length} new perfect items in the shop`,
+				`${result.hits.length} ${fresh}matching items in the shops`,
 				result.hits.slice(0, 3).map(describe).join("\n") + "\n…",
 			)
 		} else {
 			for (const hit of result.hits)
-				await notify(hit.offerId, "New perfect item in the shop", describe(hit))
+				await notify(
+					hit.offerId,
+					manual ? "Matching item in the shop" : "New matching item in the shop",
+					describe(hit),
+				)
 		}
 		if (manual && !result.hits.length) {
 			await notify(
 				"none",
 				"Armoury Exchange",
-				"Checked all shops: nothing new for your collection.",
+				"Checked all shops: nothing in them matches your rules and settings.",
 			)
 		}
 
@@ -147,7 +159,7 @@ async function runCheck(manual: boolean): Promise<LastCheck> {
 			await browser.storage.local.set({ collection, pendingPurchases: pending })
 		}
 
-		const remembered = [...notified, ...result.hits.map((hit) => hit.offerId)].slice(
+		const remembered = [...new Set([...notified, ...result.hits.map((hit) => hit.offerId)])].slice(
 			-MAX_REMEMBERED_OFFERS,
 		)
 		lastCheck = { time: Date.now(), hits: result.hits.length, manual }
