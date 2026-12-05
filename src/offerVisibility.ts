@@ -1,5 +1,13 @@
 import type { Items, Personal } from "./types"
-import { getPerfectItem, isCoveredByBetter, isOwned, type Collection } from "./collection"
+import {
+	dumpRank,
+	dumpRankingOf,
+	getPerfectItem,
+	isCoveredByBetter,
+	isOwned,
+	type Collection,
+} from "./collection"
+import { getWeaponFamily } from "./weaponCatalog"
 
 /** The dashboard's "Filter By" choices. */
 export const filterOptions = {
@@ -21,13 +29,32 @@ export const filterOptions = {
 export type FilterOption = keyof typeof filterOptions
 export const FILTER_OPTIONS = Object.keys(filterOptions) as FilterOption[]
 
-/** "exact": hide items you have enough of. "better": also count better-dump copies of the family. */
-export type HideOwnedMode = "off" | "exact" | "better"
-export const HIDE_OWNED_MODES: HideOwnedMode[] = ["off", "exact", "better"]
+/**
+ * "exact": hide items you have enough of. "better": also count better-dump copies of the family.
+ * "unlisted": hide items you have enough of, and perfect weapons whose dump isn't in the ranking
+ * (unless none of the weapon's stats are ranked, so there's no better choice to make yet).
+ */
+export type HideOwnedMode = "off" | "exact" | "better" | "unlisted"
+export const HIDE_OWNED_MODES: HideOwnedMode[] = ["off", "exact", "better", "unlisted"]
 export const HIDE_OWNED_LABELS: Record<HideOwnedMode, string> = {
 	off: "Show everything",
 	exact: "Hide owned",
 	better: "Hide owned or covered by a better dump",
+	unlisted: "Hide owned or unlisted dump stat",
+}
+
+/**
+ * A perfect weapon whose dump stat isn't in the dump ranking, while another of its stats is. When
+ * none of its five stats are ranked, it doesn't count: nothing says which dump is better.
+ */
+export function hasUnlistedDump(offer: Personal, collection: Collection): boolean {
+	const perfect = getPerfectItem(offer)
+	if (perfect?.kind !== "weapon") return false
+	const ranking = dumpRankingOf(collection)
+	const unranked = (statId: string) => dumpRank(ranking, statId) >= ranking.length
+	if (!unranked(perfect.statId)) return false
+	const family = getWeaponFamily(perfect.familyId)
+	return !!family && family.stats.some(({ id }) => !unranked(id))
 }
 
 /** The dashboard settings that decide which offers are shown. */
@@ -72,8 +99,7 @@ export function isOfferVisible(
 ): boolean {
 	const filter = filterOptions[view.filterOption] ?? filterOptions.none
 	if (!filter(items)(offer)) return false
-	return (
-		view.hideOwned === "off" ||
-		!isOfferOwned(offer, characterId, collection, view.hideOwned === "better")
-	)
+	if (view.hideOwned === "off") return true
+	if (isOfferOwned(offer, characterId, collection, view.hideOwned === "better")) return false
+	return view.hideOwned !== "unlisted" || !hasUnlistedDump(offer, collection)
 }

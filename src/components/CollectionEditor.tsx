@@ -315,7 +315,9 @@ function DumpRanking({ collection, update }: { collection: Collection; update: U
 			<Text>
 				Dump stats from best to worst. With "Hide owned or covered by a better dump", a perfect
 				weapon whose dump ranks higher counts for the same family with a lower-ranked dump. Stats
-				not listed rank below all listed ones, and equal to each other.
+				not listed rank below all listed ones, and equal to each other. "Hide owned or unlisted dump
+				stat" hides perfect weapons whose dump stat isn't listed here, unless none of the weapon's
+				stats are listed.
 			</Text>
 			<ol className="dump-ranking">
 				{ranking.map((id, index) => (

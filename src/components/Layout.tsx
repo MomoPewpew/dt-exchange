@@ -227,7 +227,7 @@ export function Layout() {
 					id="hide-owned"
 					className="hide-owned-select"
 					value={hideOwned}
-					title="Owned means bought this rotation, or you have as many as you want. A better dump is a copy from the same weapon family whose dump stat ranks higher (see Collection & wanted counts)."
+					title="Owned means bought this rotation, or you have as many as you want. A better dump is a copy from the same weapon family whose dump stat ranks higher (see Collection & wanted counts). An unlisted dump stat is one that isn't in that ranking at all; weapons with none of their stats ranked are still shown."
 					onChange={(event) => setHideOwned(event.target.value as HideOwnedMode)}
 				>
 					{HIDE_OWNED_MODES.map((mode) => (

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest"
 import { checkShops, type Fetcher } from "./shopCheck"
-import { addManual, emptyCollection, getPerfectItem, isOwned } from "./collection"
+import { addManual, emptyCollection, getPerfectItem, isOwned, setDumpRanking } from "./collection"
 import localisation from "./localisation"
 import type { Personal } from "./types"
 import { newerUser } from "./extensionStorage"
@@ -162,5 +162,45 @@ describe("newerUser", () => {
 		for (const id of ["a", "b", "c"])
 			full = addManual(full, "c1", { ...curio, offerId: id } as unknown as Personal)
 		expect((await check(full)).hits).toEqual([])
+	})
+
+	test("the unlisted mode hides perfect weapons whose dump isn't ranked", async () => {
+		const mobility = offer("mobility", [80, 80, 80, 80, 60])
+		const finesse = offer("finesse", [80, 80, 60, 80, 80])
+		const meh = offer("meh", [80, 80, 80, 70, 70])
+		const view = {
+			filterOption: "none" as const,
+			hideOwned: "unlisted" as const,
+			rulesEnabled: true,
+		}
+		const ids = async (collection: ReturnType<typeof emptyCollection>) =>
+			(
+				await checkShops(fakeFetcher([mobility, finesse, meh]), [{}], collection, new Set(), view)
+			).hits.map((hit) => hit.offerId)
+		// Finesse isn't ranked; imperfect items are never hidden by this setting.
+		expect(await ids(emptyCollection())).toEqual(["mobility", "meh"])
+		// Owned items are hidden too.
+		expect(await ids(addManual(emptyCollection(), "c1", mobility as unknown as Personal))).toEqual([
+			"meh",
+		])
+		// Once finesse is ranked it shows.
+		expect(await ids(setDumpRanking(emptyCollection(), ["mobility", "finesse"]))).toEqual([
+			"mobility",
+			"finesse",
+			"meh",
+		])
+	})
+
+	test("the unlisted mode shows weapons with none of their stats ranked", async () => {
+		const finesse = offer("finesse", [80, 80, 60, 80, 80])
+		const view = {
+			filterOption: "none" as const,
+			hideOwned: "unlisted" as const,
+			rulesEnabled: true,
+		}
+		// Only stats the knife doesn't have are ranked, so there's no better dump to prefer.
+		const collection = setDumpRanking(emptyCollection(), ["stability", "quell-speed"])
+		const result = await checkShops(fakeFetcher([finesse]), [{}], collection, new Set(), view)
+		expect(result.hits.map((hit) => hit.offerId)).toEqual(["finesse"])
 	})
 })
